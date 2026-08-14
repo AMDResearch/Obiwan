@@ -1,0 +1,28 @@
+# Root config for WAN2.1 text-to-video (T2V-14B) via main.py
+# Composes model/want2v_t2v_14b (Wan-AI/Wan2.1-T2V-14B). Override from CLI: prompt="...", sampling_steps=100, etc.
+#
+# Usage:
+#   python main.py --config-name=config_t2v_14b
+#
+# Resolution: default size 1280×720 matches the Wan2.1 upstream examples for t2v-14B (`--size 1280*720` in
+# Wan-Video/Wan2.1 `generate.py` and the Hugging Face model card README). T2V-14B officially supports both
+# 480P and 720P; 720P is a first-class preset for this checkpoint (unlike T2V-1.3B, where 480P is preferred).
+
+defaults:
+  - model/want2v_t2v_14b
+  - _self_
+
+# --- Generation parameters (all keys consumed by main.py) ---
+prompt: "A cat sitting on a windowsill watching birds fly by"
+size: "1280*720"
+frame_num: 81
+sampling_steps: 50
+# int: reproducible; -1 or string random/auto: torch.seed() each run (see main._materialize_seed)
+seed: -1
+guide_scale: 5.0
+neg_prompt: ""
+offload_model: true
+
+# --- Output ---
+output_dir: output
+fps: 16

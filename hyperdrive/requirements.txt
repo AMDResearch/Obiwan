@@ -1,0 +1,22 @@
+# Hyperdrive - SLURM Cluster Management for Obiwan
+# Core dependencies for cluster interaction and management
+
+# SSH and file transfer
+paramiko>=3.0.0          # SSH connections and command execution
+scp>=0.14.5              # SCP file transfers
+
+# CLI framework
+click>=8.0.0             # Command-line interface
+
+# Configuration and templating
+pyyaml>=6.0.0            # YAML configuration parsing
+jinja2>=3.0.0            # SLURM template rendering
+
+# Terminal UI and formatting
+rich>=13.0.0             # Beautiful terminal output with progress bars
+
+# Git operations
+gitpython>=3.1.0         # Git repository operations for sync
+
+# Optional: File system monitoring (for advanced features)
+watchdog>=3.0.0          # File system event monitoring

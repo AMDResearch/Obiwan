@@ -1,0 +1,100 @@
+# @package _global_
+# Yoda Wan2.1 Baseline T2V Inference — Kenobi-equivalent column-uniform
+#
+# Full validation / debugging guide: yoda/docs/BASELINE_VALIDATION_KENOBI.md
+#
+# This config runs the Yoda Wan2.1 diffusion-forcing pipeline in a mode that
+# should reproduce the behaviour of the kenobi WANT2V pipeline (main.py),
+# using:
+#
+#   - Base Wan2.1 weights only (no Yoda fine-tuned checkpoint)
+#   - Column-uniform schedule (``stagger=0.0`` — all gen frames share the
+#     same noise level per step, equivalent to standard video diffusion)
+#   - Text-CFG only (``history_cfg_scale=0.0``) with the same scale the
+#     kenobi baseline uses (``text_cfg_scale=5.0``).
+#
+# Match the corresponding kenobi run with:
+#   python main.py prompt="A cat sitting on a windowsill watching birds fly by" \
+#       sampling_steps=50 frame_num=81 seed=42 size="832*480"
+#
+# This config uses the unified (post-refactor) parameter names; the legacy
+# ``scheduling_mode``, ``guide_scale``, ``history_guidance``, and
+# ``history_guidance_scale`` keys are HARD-DEPRECATED and removed.
+#
+# Usage:
+#   python yoda/scripts/generate_yoda.py --config-name=wan21/inference_baseline
+#   python yoda/scripts/generate_yoda.py --config-name=wan21/inference_baseline \
+#       inference.total_frames=49 inference.width=480 inference.height=272
+
+defaults:
+  - /model: yoda_1.3b
+  - _self_
+
+hydra:
+  run:
+    dir: .
+  output_subdir: null
+
+# ============================================================================
+# Inference settings — matched to kenobi defaults (main.py / config_t2v_1.3b.yaml)
+# ============================================================================
+inference:
+  # --- Generation parameters (match kenobi) ---
+  sampling_steps: 50
+  seed: 42
+
+  # --- Video output (match kenobi: 832x480, 81 frames) ---
+  width: 832
+  height: 480
+  total_frames: 81
+  fps: 16
+
+  # --- Schedule: stagger=0.0 = column-uniform (kenobi semantics) ---
+  stagger: 0.0
+  context_frames: 0
+
+  # --- CFG (text-CFG only at kenobi scale) ---
+  text_cfg_scale: 5.0
+  history_cfg_scale: 0.0
+  history_renoising_mode: "vanilla"
+
+  # --- No sliding window (single full-sequence pass) ---
+  sliding_window: false
+  window_frames: 17
+  overlap_frames: 5
+
+  # --- Prompt (same default as kenobi config_t2v_1.3b.yaml) ---
+  prompt: "A cat sitting on a windowsill watching birds fly by"
+  neg_prompt: ""
+
+  # --- Output options ---
+  tag: "baseline"
+  save_grid: true
+
+  # --- Performance ---
+  offload_model: false
+  # ``"bf16"`` matches the kenobi WAN2.1 pipeline default
+  # (``WANT2V._sample_diffusion`` wraps the denoise loop in
+  # ``amp.autocast(device_type="cuda", dtype=self.dit.dtype)`` where
+  # ``self.dit.dtype = torch.bfloat16`` per
+  # ``kenobi/configs/model/dit/wan21_1.3b.yaml::precision``). Keeping
+  # the default at ``"bf16"`` here ensures yoda and kenobi run with
+  # identical AMP behaviour at the gate. Override to ``null`` for
+  # full-fp32 debugging.
+  autocast: "bf16"
+  sample_solver: "unipc"
+  flow_shift: 5.0
+  debug_finite_check: false
+
+# ============================================================================
+# Checkpoint — base Wan2.1 only, no Yoda fine-tuned weights
+# ============================================================================
+checkpoint:
+  model_id: "Wan-AI/Wan2.1-T2V-1.3B"
+  wan21_dir: "models/wan21/Wan2.1-T2V-1.3B"
+  yoda_checkpoint: null
+
+# ============================================================================
+# Output
+# ============================================================================
+output_dir: "output/yoda_baseline"

@@ -1,0 +1,26 @@
+# WAN2.1 1.3B DiT model configuration
+# Extends the base DiT config with specific settings for the 1.3B model
+
+defaults:
+  - dit_base
+  - _self_
+
+# Model identification
+_target_: kenobi.models.wan21.dit.WanDiTModel
+
+# All values inherited from dit_base
+# Override specific values here if needed for the 1.3B variant
+
+# Model loading
+model_id: "Wan-AI/Wan2.1-T2V-1.3B"
+checkpoint_dir: "models/wan21/Wan2.1-T2V-1.3B"
+model_path: "models/wan21/Wan2.1-T2V-1.3B/diffusion_pytorch_model.safetensors"
+load_weights: true
+
+# Use Flash Attention for best performance on 1.3B model
+attention_type: flash
+
+# Device settings
+device: "cuda"
+device_id: 0
+precision: "bfloat16"

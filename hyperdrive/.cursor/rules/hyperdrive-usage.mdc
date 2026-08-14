@@ -1,0 +1,89 @@
+---
+description: How to run and manage experiments with the Hyperdrive cluster runner (CLI, experiment YAML, cluster modes, run layout)
+alwaysApply: true
+---
+
+# Hyperdrive Usage
+
+Hyperdrive is an experiment-centric SLURM / subprocess runner. Jobs are defined
+by an **experiment YAML** and submitted with `hyperdrive run`. Never hand-write
+sbatch scripts — let Hyperdrive render them from the template.
+
+## CLI workflow
+
+```bash
+hyperdrive run <experiment.yaml>            # submit (add --dry-run to preview, -m to monitor)
+hyperdrive run <experiment.yaml> -o k=v     # extra Hydra override (repeatable)
+hyperdrive run <experiment.yaml> -c <name>  # override cluster; --gpus/--time/--partition/--nodes/--cpus
+hyperdrive experiments                      # list experiment YAMLs
+hyperdrive status|monitor|logs|fetch|cancel <run_id>
+hyperdrive doctor <cluster>                 # preflight: ssh/sbatch/base_dir/venv/git
+hyperdrive onboard <cluster>                # clone/pull (or rsync) + build venv on an ssh cluster
+```
+
+Always `--dry-run` first when authoring or changing an experiment.
+
+## Experiment YAML
+
+```yaml
+experiment: { name: "...", description: "...", tags: [...] }
+task: { script: "train.py", config_name: "train", overrides: ["lr=0.001"] }
+cluster: local                              # name of a hyperdrive/configs/<name>.yaml
+resources: { time_limit: "1:00:00", cpus_per_task: 8 }  # optional SLURM overrides
+```
+
+`script` is relative to the repo root. Full schema: `hyperdrive/docs/experiments.md`.
+**Omit `resources.gpus_per_node`** unless you know your partition's GPU request
+syntax (it adds `--gpus-per-node` and SLURM may reject mismatched GRES).
+
+## Cluster modes (`cluster.mode` in `hyperdrive/configs/<name>.yaml`)
+
+- `ssh` — submit to a remote cluster over SSH (code sync + remote venv build).
+  Convention: name these `remote_<cluster>.yaml`.
+- `local` — direct `sbatch` from the headnode (shared FS, no SSH).
+  Convention: `local_<cluster>.yaml`.
+- `subprocess` — detached local bash process, no SLURM (laptop/workstation).
+
+SSH mode resolves `cluster.hostname` via `~/.ssh/config` (`use_ssh_config: true`
+default), so a bare Host alias inherits its real HostName/User/IdentityFile and
+ProxyJump. Explicit YAML fields still win.
+
+Code sync (`sync.strategy`): `git` (default; commit/push/pull, needs a clone +
+git remote on the cluster) or `rsync` (push the working tree over ssh; no git
+remote needed, can launch uncommitted code). Venv knobs:
+`sync.venv_setup_command` (default `make venv`) and `sync.requirements_files`
+(hashed to detect staleness). Use `hyperdrive onboard <cluster>` to set up a new
+ssh cluster and `hyperdrive doctor <cluster>` to preflight it.
+
+## Config composition (`extends:`)
+
+Cluster configs compose via a top-level `extends:` (bespoke per-key deep-merge,
+NOT Hydra). Layering: `configs/clusters/<machine>.yaml` (machine facts) +
+`configs/projects/<project>.yaml` (project facts) + `configs/<combo>.yaml`
+(`extends: [clusters/<m>, projects/<p>]` + `mode`/`base_dir`). Machine profiles
+and project overlays are partials (subdirs, not listed by `hyperdrive list`).
+`base_dir` must be absolute for ssh (SLURM/`output_dir` do not expand `~`).
+Reference: `hyperdrive/docs/cluster_config_reference.md`; registry + runbook:
+`hyperdrive/docs/clusters.md`.
+
+## Cluster resolution (all commands except `run`)
+
+`-c` flag → per-job DB binding (set at submit) → `HYPERDRIVE_DEFAULT_CLUSTER`
+env → `default_cluster:` in `~/.hyperdrive/config.yaml` → error. So after
+submitting you normally don't pass `-c`.
+
+## Run directory layout
+
+```
+runs/<timestamp>_<name>_<uuid>/
+  experiment.yaml  job.slurm  submission.log
+  slurm-*.out / .err   (run.stdout.log / run.stderr.log in subprocess mode)
+  output/              (Hydra output_dir; auto-injected)
+```
+
+## Do / don't
+
+- DO author one experiment YAML per run; reuse via `-o` overrides for variations.
+- DO debug failures from `runs/<id>/slurm-*.out|.err` and `submission.log`.
+- DON'T hand-write or edit `job.slurm`; change the experiment YAML or template.
+- DON'T hardcode credentials in experiment YAMLs — they live in cluster configs.

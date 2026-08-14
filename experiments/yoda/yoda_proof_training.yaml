@@ -1,0 +1,21 @@
+# Yoda Proof Training -- Short run to verify diffusion forcing works
+#
+# Usage:
+#   hyperdrive run experiments/yoda/yoda_proof_training.yaml
+#   hyperdrive run experiments/yoda/yoda_proof_training.yaml -m
+#   hyperdrive run experiments/yoda/yoda_proof_training.yaml -o training.max_epochs=20
+
+experiment:
+  name: "yoda-proof-run"
+  description: "Verify diffusion forcing loss decreases over 10 epochs"
+  tags: [training, yoda, proof]
+
+task:
+  script: "yoda/scripts/train_yoda.py"
+  config_name: "wan21/proof_run"        # yoda/config/wan21/proof_run.yaml
+  overrides:
+    - "training.max_epochs=40"
+
+resources:
+  time_limit: "4:00:00"
+  cpus_per_task: 32

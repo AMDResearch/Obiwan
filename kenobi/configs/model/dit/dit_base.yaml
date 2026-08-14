@@ -1,0 +1,43 @@
+# Base configuration for Diffusion Transformer (DiT)
+# This is the foundation config that other DiT configs can extend
+
+# Model architecture
+dim: 1536
+num_layers: 30
+num_heads: 12
+ffn_dim: 8960
+freq_dim: 256
+dropout: 0.0
+window_size: [-1, -1]
+qk_norm: true
+cross_attn_norm: true
+
+# Input/output dimensions
+in_channels: 16
+out_channels: 16
+patch_size: [1, 2, 2]
+
+# Text conditioning
+text_dim: 4096
+text_len: 512
+cross_attention: true
+
+# Diffusion settings
+num_train_timesteps: 1000
+
+# Spatial/temporal dimensions
+temporal_length: 16
+resolution: 256
+
+# Attention plugin system
+# Options: 'flash', 'sdpa', 'vanilla'
+# Default: 'sdpa' (PyTorch SDPA - always available, good performance)
+# 'flash': Flash Attention 2/3 (fastest, requires flash-attn package)
+# 'sdpa': PyTorch scaled_dot_product_attention (good balance)
+# 'vanilla': Standard attention (maximum compatibility)
+attention_type: sdpa
+
+# Device settings
+device: "cpu"
+device_id: null
+precision: "float32"

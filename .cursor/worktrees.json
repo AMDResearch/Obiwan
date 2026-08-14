@@ -1,0 +1,7 @@
+{
+  "$schema": "https://cursor.com/schemas/worktrees.json",
+  "setup-worktree-unix": "setup-worktree-unix.sh",
+  "setup-worktree": [
+    "echo 'obiwan worktrees: only Linux/macOS setup is supported. See .cursor/setup-worktree-unix.sh.'"
+  ]
+}

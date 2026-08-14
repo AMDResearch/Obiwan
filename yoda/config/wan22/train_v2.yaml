@@ -1,0 +1,69 @@
+# @package _global_
+# Yoda Wan2.2 TI2V-5B v2 LoRA training root (HG-aware augmentation).
+#
+# NOTE: ``# @package _global_`` (first line) is required because this config
+# lives in the ``wan22/`` subdirectory. Without it, Hydra packages the primary
+# config under the ``wan22`` package, so the entry-point's ``cfg.dataset`` /
+# ``cfg.training`` / ``cfg.trainer`` accesses (at the config root) would fail.
+#
+# Forked from wan22/train.yaml; composes the v2 LoRA hyperparameters and the
+# captioned, pre-chunked RealEstate10K-mini dataset. The v1 train.yaml is left
+# intact as a stable regression artifact (decision D11).
+#
+# Usage (from repo root):
+#   python yoda/scripts/train_yoda_wan22.py --config-name=wan22/train_v2
+#   python yoda/scripts/train_yoda_wan22.py --config-name=wan22/train_v2 \
+#       trainer.fast_dev_run=true        # local smoke
+#
+# Hyperdrive proof run:
+#   hyperdrive run experiments/yoda/yoda_wan22_lora_v2_proof_training.yaml
+
+defaults:
+  - /model: yoda_wan22_5b
+  - /training: finetune_dfot_wan22_lora_v2
+  - /loss: dfot_loss
+  - /dataset: realestate10k_captioned
+  - _self_
+
+# Dataset already declares kind/return_image; nothing to override here.
+
+# Override the Wan2.2 model sub-configs for training. Inference parks T5 on
+# CPU (offload choreography); training keeps the whole pipeline on GPU, so
+# pin T5 to CUDA to avoid the ids[cuda] + weights[cpu] device mismatch.
+model:
+  t5:
+    device: "cuda"
+    device_id: 0
+
+# -- Trainer (PyTorch Lightning) -------------------------------------
+trainer:
+  accelerator: "gpu"
+  devices: 1
+  strategy: "auto"
+  precision: "bf16"
+  max_epochs: 8
+  gradient_clip_val: 1.0
+  accumulate_grad_batches: 4
+  val_check_interval: 1.0       # validate once per epoch
+  log_every_n_steps: 10
+  enable_checkpointing: true
+  enable_progress_bar: true
+  enable_model_summary: true
+  deterministic: false
+  # Full run over the captioned train split (no v1 200-batch clamp).
+  limit_train_batches: 1.0
+  limit_val_batches: 1.0
+  limit_test_batches: null
+  fast_dev_run: false
+
+# -- Output paths ----------------------------------------------------
+output_dir: "outputs/${now:%Y-%m-%d}/${now:%H-%M-%S}"
+checkpoint_dir: "${output_dir}/checkpoints"
+log_dir: "${output_dir}/logs"
+lora_dir: "${output_dir}/lora"
+
+# -- Seed ------------------------------------------------------------
+seed: 42
+
+# Reuse the loss-descent proof gate (>10% drop -> exit 0).
+run_proof_validation: true

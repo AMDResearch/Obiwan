@@ -1,0 +1,69 @@
+# Yoda Wan2.2 TI2V-5B Model Configuration
+#
+# Composes the kenobi Wan2.2 TI2V-5B sub-configs (DiT, VAE, T5) so the Yoda
+# diffusion-forcing pipeline reuses them verbatim. Mirrors
+# ``yoda/config/model/yoda_1.3b.yaml`` but swaps in Wan2.2 architectures.
+#
+# ARCHITECTURE SOURCE OF TRUTH: ``kenobi/configs/model/`` (inherited via defaults)
+#   - DiT: /model/dit/wan22_5b.yaml  (Wan22DiTModel, 48-ch latents, per-token time)
+#   - VAE: /model/vae/wan22_vae.yaml (Wan22VAE, asymmetric 160/256, 16x16x4 stride)
+#   - T5:  /model/t5/umt5_xxl.yaml   (shared with Wan2.1)
+#
+# Loading convention: ``YodaWan22TI2V`` calls ``from_config`` on each sub-module,
+# so the keys here feed directly into Wan22DiTModel/Wan22VAE/T5EncoderModel.
+
+defaults:
+  - /model/dit@dit: wan22_5b
+  - /model/vae@vae: wan22_vae
+  - /model/t5@t5: umt5_xxl
+  - _self_
+
+# ============================================================================
+# Model identifiers (checkpoint loading)
+# ============================================================================
+model_id: "Wan-AI/Wan2.2-TI2V-5B"
+# Set ``checkpoint_dir`` to a local path to skip the HF download.
+checkpoint_dir: "models/wan22/Wan2.2-TI2V-5B"
+
+# Override kenobi's defaults so VAE + T5 point at the Wan2.2 checkpoint tree.
+vae:
+  model_id: "Wan-AI/Wan2.2-TI2V-5B"
+  checkpoint_dir: "models/wan22/Wan2.2-TI2V-5B"
+  model_path: "models/wan22/Wan2.2-TI2V-5B/Wan2.2_VAE.pth"
+
+t5:
+  model_id: "Wan-AI/Wan2.2-TI2V-5B"
+  checkpoint_dir: "models/wan22/Wan2.2-TI2V-5B"
+  model_path: "models/wan22/Wan2.2-TI2V-5B/models_t5_umt5-xxl-enc-bf16.pth"
+  tokenizer_path: "models/wan22/Wan2.2-TI2V-5B/google/umt5-xxl"
+  # Match kenobi's Wan2.2 default: T5 on CPU for single-GPU offload inference.
+  device: "cpu"
+  device_id: null
+  precision: "bfloat16"
+
+# ============================================================================
+# Negative prompt (matches kenobi.models.wan22.utils.WAN22_SAMPLE_NEG_PROMPT)
+# ============================================================================
+sample_neg_prompt: "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走"
+
+# ============================================================================
+# Diffusion-forcing settings (used by Wan22TI2VDFAdapter / ForwardDiffusion)
+# ============================================================================
+timesteps: 1000
+# Cosine flow schedule (matches yoda/models/diffusion.py default used for Wan2.1).
+noise_schedule: "cosine"
+
+# ============================================================================
+# Freezing (informational; Stage 3 training configs override these)
+# ============================================================================
+freeze_vae: true
+freeze_text_encoder: true
+
+# ============================================================================
+# History-axis CFG (inference-only)
+# ============================================================================
+# History guidance is configured via the inference-time CFG knobs
+# (text_cfg_scale / history_cfg_scale / history_renoising_mode / stagger).
+# Inference defaults live in yoda/config/wan22/inference.yaml. Training
+# does not enable HG; the legacy ``history_guidance:`` block here was
+# unused after the May 2026 unification refactor and has been removed.

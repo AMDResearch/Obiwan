@@ -1,0 +1,29 @@
+# @package _global_
+# Proof-run training config: short run to verify fine-tuning works.
+# Composes train.yaml and overrides for limited batches, fixed output dir, no W&B.
+#
+# Usage:
+#   python yoda/scripts/train_yoda.py --config-name=wan21/proof_run
+#   hyperdrive run experiments/yoda/yoda_proof_training.yaml
+
+defaults:
+  - train
+  - _self_
+
+# Fixed output dir for proof runs
+# output_dir: "outputs/proof_run"
+
+# Proof-run training limits
+# max_epochs = full passes over data; batch_size (in training config) = samples per step
+training:
+  max_epochs: 10
+  log_every_n_steps: 5
+  use_wandb: false
+  val_check_interval: 30
+
+trainer:
+  limit_train_batches: 120
+  limit_val_batches: 10
+
+# Enable metrics callback and loss-decrease check (exit 1 if loss did not decrease)
+run_proof_validation: true

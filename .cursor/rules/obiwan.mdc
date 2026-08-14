@@ -1,0 +1,23 @@
+---
+description: Repository conventions for the obiwan WAN video-generation monorepo
+alwaysApply: true
+---
+
+The canonical conventions for this repository live in [AGENTS.md](../../AGENTS.md).
+Read that file: it is tool-neutral and kept current, and this rule exists only
+so Cursor loads it automatically.
+
+Summary of the points most often got wrong, all expanded in `AGENTS.md`:
+
+- `main.py` plus Hydra `key=value` overrides is the only supported generation
+  path. Do not add per-variant scripts.
+- Import reusable components from `holocron.*`. The `kenobi.common` namespace
+  was removed. Use absolute imports across package boundaries.
+- Never commit absolute paths, hostnames, cluster or partition names,
+  usernames, IP addresses, or credentials, including in comments, docstrings,
+  and test fixtures. CI enforces this.
+- Tests must skip rather than download checkpoints, and must be able to fail.
+- Run `pytest tests/ kenobi/tests/ hyperdrive/tests/ -m "not integration"`.
+
+Task-specific guidance is in [.agents/skills/](../../.agents/skills/); read the
+relevant skill before working in its area.

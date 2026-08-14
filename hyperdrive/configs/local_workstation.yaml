@@ -1,0 +1,54 @@
+# Local workstation: run experiments without SLURM (subprocess + PID tracking).
+# Set cluster.base_dir to your project repo root. Same experiment YAML as SLURM;
+# only the cluster config name changes (e.g. --cluster local_workstation).
+#
+# NOTE: This is a generic *template* for any local machine. `base_dir: "."`
+# resolves to the cwd at submit time; set an absolute path if you prefer. If
+# the path doesn't exist at run time, hyperdrive's LocalConnection will
+# refuse with "Work directory does not exist: ...".
+
+cluster:
+  mode: "subprocess"
+  # Worktree-aware: "." resolves to cwd at submit time, so the same config
+  # works from main and from any git worktree.
+  base_dir: "."
+
+subprocess:
+  venv_relative_path: "venv"
+  inherit_env: true
+  env: {}
+
+# No slurm: block — subprocess mode does not submit to SLURM. Optional GPU
+# default for CUDA_VISIBLE_DEVICES is SlurmConfig.default_gpus_per_node in code
+# (null unless you add a minimal slurm: { default_gpus_per_node: 1 } override).
+
+sync:
+  auto_commit: true
+  commit_message_prefix: "[hyperdrive]"
+  exclude_patterns:
+    - "*.pyc"
+    - "__pycache__"
+    - "venv/"
+    - "output/"
+    - "logs/"
+    - "*.log"
+    - ".git/"
+    - "models/"
+    - "checkpoints/"
+    - "cluster_results/"
+
+results:
+  auto_fetch: true
+  fetch_patterns:
+    - "output/"
+    - "*.log"
+    - "run.stdout.log"
+    - "run.stderr.log"
+  local_results_dir: "cluster_results"
+  compress_before_transfer: false
+
+monitor:
+  poll_interval: 5
+  log_tail_lines: 50
+  enable_notifications: false
+  max_poll_duration: 86400

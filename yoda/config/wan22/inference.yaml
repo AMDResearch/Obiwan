@@ -1,0 +1,114 @@
+# @package _global_
+# Yoda Wan2.2 TI2V-5B Inference Configuration (general; unified pipeline)
+#
+# Default root for I2V inference on Wan2.2 5B via the unified denoise loop
+# (stagger + AdditiveCFG + vector UniPC). Run from repository root:
+#
+#   python yoda/scripts/generate_yoda_wan22.py
+#   python yoda/scripts/generate_yoda_wan22.py inference.prompt="A cat..."
+#   python yoda/scripts/generate_yoda_wan22.py inference.image_path=path/to/img.jpg
+#
+# The full Stage 0 parity-locked variant lives at
+# ``wan22/inference_parity.yaml``.
+#
+# This config uses the new (post-refactor) parameter names; the legacy
+# ``scheduling_mode``, ``guide_scale``, ``history_guidance``, and
+# ``history_guidance_scale`` keys are HARD-DEPRECATED and removed.
+# See docs/design/diffusion_forcing_unification.md for the
+# migration table.
+
+defaults:
+  - /model: yoda_wan22_5b
+  - _self_
+
+hydra:
+  run:
+    dir: .
+  output_subdir: null
+
+# ============================================================================
+# Inference settings
+# ============================================================================
+inference:
+  # --- Generation parameters (match Wan2.2 reference defaults) ---
+  sampling_steps: 50
+  seed: 42
+  flow_shift: 5.0
+  sample_solver: "unipc"      # "unipc" (default) | "dpm++" (soft-deprecated)
+
+  # --- Video dimensions ---
+  size: "1280*704"            # Hint; pipeline snaps to best_output_size()
+  max_area: 901120            # 704 * 1280
+  frame_num: 121              # Must satisfy (frame_num-1) % 4 == 0 (VAE constraint)
+  fps: 24
+
+  # --- Image conditioning (I2V). Set to null for T2V (not yet supported). ---
+  image_path: "models/wan22/Wan2.2-TI2V-5B/examples/i2v_input.JPG"
+
+  # --- Prompt ---
+  prompt: "Summer beach vacation style, a white cat wearing sunglasses sits on a surfboard."
+  neg_prompt: ""
+
+  # --- Diffusion-forcing schedule (unified) ---
+  # stagger in [0.0, 1.0] interpolates between full_sequence (0.0) and
+  # autoregressive pyramid (1.0). Default 0.0 = full_sequence semantics
+  # for backwards compat with single-window I2V.
+  stagger: 0.0
+  context_frames: 1
+
+  # --- CFG (additive multi-axis) ---
+  # eps = eps_uncond
+  #     + text_cfg_scale * (eps_text - eps_uncond)
+  #     + history_cfg_scale * (eps_hist - eps_uncond)
+  # text_cfg_scale=5.0 matches kenobi WanTI2V baseline.
+  # history_cfg_scale=0.0 is the safe default on base Wan 2.2 / v1 LoRA;
+  # set > 0 only when a v2 HG-aware LoRA is loaded.
+  text_cfg_scale: 5.0
+  history_cfg_scale: 0.0
+  history_renoising_mode: "vanilla"   # "vanilla" | "fractional" | "temporal"
+
+  # --- Streaming (Stage 2) ---
+  # Enable sliding_window=true to run stream_generate() across multiple
+  # windows. total_frames defaults to frame_num if unset (single window).
+  sliding_window: false
+  window_frames: 121
+  total_frames: 121
+  overlap_frames: 0
+
+  # --- Performance ---
+  offload_model: true
+  # AMP autocast dtype for the DiT denoise loop. ``"bf16"`` matches the
+  # kenobi WAN2.2 pipeline (``WanTI2V.generate`` wraps its denoise loop
+  # in ``amp.autocast(device_type=dev_type, dtype=self.dit.dtype)``
+  # where ``self.dit.dtype = bfloat16`` per
+  # ``kenobi/configs/model/dit/wan22_5b.yaml::precision``). It also
+  # matches the pre-cleanup behaviour of
+  # ``yoda/models/wan22/pipeline.py`` (which hardcoded the same
+  # autocast unconditionally; see commit 4eb824c). Set to ``null`` for
+  # full-fp32 denoising (debugging / fp32 study).
+  autocast: "bf16"            # null | "bf16" | "fp16"
+  debug_finite_check: false
+
+  # --- Output naming ---
+  tag: ""
+  save_grid: false
+
+# ============================================================================
+# Checkpoint paths
+# ============================================================================
+checkpoint:
+  model_id: "Wan-AI/Wan2.2-TI2V-5B"
+  wan22_dir: "models/wan22/Wan2.2-TI2V-5B"
+  # Optional LoRA adapter (Stage 3+; ignored when null).
+  # Note: any LoRA trained with the canonical
+  # finetune_dfot_wan22_lora.yaml recipe (no random history dropout)
+  # supports history_cfg_scale=0.0 only. To unlock history_cfg_scale > 0
+  # empirically, train a v2 LoRA with HG-aware augmentation. See
+  # TODO.md and yoda/README.md for the design sketch and re-train
+  # recipe.
+  yoda_lora_checkpoint: null
+
+# ============================================================================
+# Output
+# ============================================================================
+output_dir: "output/yoda_wan22"

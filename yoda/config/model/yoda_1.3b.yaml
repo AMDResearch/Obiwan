@@ -1,0 +1,68 @@
+# Yoda WAN2.1-1.3B Model Configuration
+#
+# This configuration composes kenobi model configs using Hydra's search path.
+# Kenobi configs are the single source of truth for model architecture.
+#
+# The train_yoda.py script registers kenobi/configs/ as an additional search path,
+# allowing us to reference kenobi configs directly using absolute paths.
+#
+# ARCHITECTURE SOURCE OF TRUTH: kenobi/configs/model/ (inherited via defaults)
+#   - DiT architecture: /model/dit/wan21_1.3b.yaml → dit_base.yaml
+#   - VAE architecture: /model/vae/wan21_vae.yaml → vae_base.yaml
+#   - T5 encoder: /model/t5/umt5_xxl.yaml → t5_base.yaml
+
+defaults:
+  # Inherit model architecture from kenobi (single source of truth)
+  # Absolute paths (/) reference kenobi/configs/ via search path
+  # @dit, @vae, @text_encoder specify the target package for composition
+  - /model/dit@dit: wan21_1.3b
+  - /model/vae@vae: wan21_vae
+  - /model/t5@text_encoder: umt5_xxl
+  - _self_  # Override with yoda-specific values below
+
+# ============================================================================
+# Model Identifiers (for checkpoint loading)
+# ============================================================================
+model_id: "Wan-AI/Wan2.1-T2V-1.3B"
+vae_model_id: "Wan-AI/Wan2.1-T2V-1.3B"
+text_encoder_id: "google/umt5-xxl"
+# Optional: set to a local path to skip download (e.g. "models/wan21/Wan2.1-T2V-1.3B")
+checkpoint_dir: null
+
+# ============================================================================
+# Diffusion Forcing Settings (Yoda-specific)
+# ============================================================================
+timesteps: 1000              # Number of diffusion timesteps
+sampling_timesteps: 50       # Timesteps for sampling/inference
+# Flow matching (velocity prediction) - matches WAN2.1 / SkyReels-V2
+noise_schedule: "cosine"     # Schedule type (flow uses linear sigma)
+
+# ============================================================================
+# Training Settings (Yoda-specific)
+# ============================================================================
+# Model freezing - freeze VAE and text encoder during diffusion forcing training
+freeze_vae: true
+freeze_text_encoder: true
+
+# ============================================================================
+# History-axis CFG (inference-only)
+# ============================================================================
+# History guidance is configured via the inference-time CFG knobs
+# (text_cfg_scale / history_cfg_scale / history_renoising_mode / stagger).
+# Inference defaults live in yoda/config/inference*.yaml. Training does
+# not enable HG; the legacy ``history_guidance:`` block here was unused
+# after the May 2026 unification refactor and has been removed.
+
+# ============================================================================
+# Model Architecture (Inherited from kenobi via defaults above)
+# ============================================================================
+# All model architecture parameters are inherited from kenobi configs.
+# No duplication needed - Hydra merges them automatically!
+#
+# Inherited values (from kenobi/configs/):
+#   dit.*          - from /model/dit/wan21_1.3b.yaml + dit_base.yaml
+#   vae.*          - from /model/vae/wan21_vae.yaml + vae_base.yaml
+#   text_encoder.* - from /model/t5/umt5_xxl.yaml + t5_base.yaml
+#
+# You can override specific architecture values here if needed for yoda.
+# Example: dit.attention_type: "sdpa"  # Override flash attention

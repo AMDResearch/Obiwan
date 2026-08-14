@@ -1,0 +1,36 @@
+# W21-G0-visual: full-sequence (column-uniform) MP4 generation
+# (Yoda Wan2.1 T2V 1.3B; unified pipeline).
+#
+# Confirms that the unified Wan2.1 denoise loop at stagger=0.0 (column-
+# uniform schedule) + text_cfg_scale=5.0 + history_cfg_scale=0.0 produces
+# a meaningful video on base Wan2.1. This is the visual companion to
+# `yoda_wan21_parity_formal.yaml`: same settings, but full 81-frame /
+# 50-step end-to-end so the VAE decode + MP4 are produced and can be
+# eyeballed.
+#
+# Expected: a 81-frame MP4 at 832x480 / 16 fps showing the prompted
+# scene without uniform-color collapse. Visually equivalent to
+# `main.py --config-name=config_t2v_1.3b` at the same prompt + seed.
+#
+# mi300x. Wall-clock ~10-15 min on MI300X.
+#
+# Usage:
+#   hyperdrive run experiments/yoda/yoda_wan21_full_sequence.yaml
+#   hyperdrive run experiments/yoda/yoda_wan21_full_sequence.yaml --dry-run
+
+experiment:
+  name: "yoda-wan21-full-sequence"
+  description: "W21-G0-visual: column-uniform unified denoise (stagger=0, text-CFG only) end-to-end MP4"
+  tags: [inference, yoda, wan21, t2v, diffusion-forcing, full-sequence, mi300x]
+
+task:
+  script: "yoda/scripts/generate_yoda.py"
+  config_name: "wan21/inference_baseline"
+  # No overrides: inference_baseline.yaml already locks down the gate-relevant
+  # settings (stagger=0.0, text_cfg_scale=5.0, history_cfg_scale=0.0,
+  # context_frames=0, sample_solver=unipc, 832x480, 81 frames, 50 steps,
+  # seed=42).
+
+resources:
+  partition: "mi300x"
+  time_limit: "1:00:00"

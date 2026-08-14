@@ -1,0 +1,61 @@
+# ============================================================================
+# HYPERDRIVE PROJECT OVERLAY: example_project  (TEMPLATE - copy and edit)
+# ----------------------------------------------------------------------------
+# Project-specific settings shared across every machine this project runs on.
+# Copy to configs/projects/<your-project>.yaml and edit. Compose on top of a
+# machine profile:
+#
+#   extends: [clusters/<machine>, projects/<project>]
+#
+# Merge order: the machine profile is the base, this overlay wins on overlap,
+# and the per-combo file (mode / base_dir) wins over both.
+#
+# base_dir MUST be absolute for ssh SLURM jobs: `#SBATCH --output`, `--chdir`,
+# and the task's output_dir do not expand "~". Local (headnode) combos override
+# it to "." so the job runs from the current worktree.
+# ============================================================================
+
+cluster:
+  base_dir: "/absolute/path/to/your/checkout"
+  remote_branch: "main"
+
+sync:
+  # "git" commits and pushes, then pulls on the cluster (needs a clone and a
+  # reachable remote there). "rsync" pushes the working tree over ssh instead,
+  # which works with no git remote and can launch uncommitted code.
+  strategy: "git"
+  auto_commit: true
+  # Leave off when the cluster venv is managed by hand, so a submit never
+  # triggers a slow environment rebuild on a login node.
+  auto_update_venv: false
+  commit_message_prefix: "[hyperdrive]"
+  venv_setup_command: "make venv"
+  # Hashed to detect a stale environment.
+  requirements_files:
+    - "requirements.txt"
+  exclude_patterns:
+    - "*.pyc"
+    - "__pycache__"
+    - "venv/"
+    - "output/"
+    - "logs/"
+    - "*.log"
+    - ".git/"
+    - "models/"
+    - "checkpoints/"
+
+results:
+  auto_fetch: true
+  fetch_patterns:
+    - "checkpoints/"
+    - "logs/"
+    - "output/"
+    - "*.log"
+  local_results_dir: "cluster_results"
+  compress_before_transfer: true
+
+monitor:
+  poll_interval: 30
+  log_tail_lines: 50
+  enable_notifications: false
+  max_poll_duration: 86400

@@ -1,0 +1,54 @@
+# v2 LoRA HG-aware eval (Yoda Wan2.2 TI2V-5B; unified pipeline).
+#
+# Renders with the trained v2 LoRA adapter at history_cfg_scale > 0 - the
+# axis the v2 augmentation (renoised-history) was trained to unlock. Compare
+# against a history_cfg_scale=0.0 reference render (same adapter, same seed)
+# to confirm the history-CFG axis produces a coherent, materially different
+# result rather than collapsing (which is what the v1 LoRA does at hg>0).
+#
+# The adapter path is only known after the proof-training run, so it is
+# supplied at submit time, e.g.:
+#   hyperdrive run experiments/yoda/yoda_wan22_lora_v2_eval.yaml \
+#     -o checkpoint.yoda_lora_checkpoint=runs/<train_run_id>/output/lora
+#   # reference (HG off):
+#   hyperdrive run experiments/yoda/yoda_wan22_lora_v2_eval.yaml \
+#     -o checkpoint.yoda_lora_checkpoint=runs/<train_run_id>/output/lora \
+#     -o inference.history_cfg_scale=0.0 -o 'inference.tag="v2_hgoff"'
+#
+# Geometry matches the training chunks (256x256, 81 frames -> T_lat=21) so
+# the proof LoRA is evaluated in-distribution (256px is a recipe-validation
+# resolution, not a quality bar - decision D1).
+
+experiment:
+  name: "yoda-wan22-lora-v2-eval"
+  description: "v2 eval: render with v2 LoRA at history_cfg_scale>0 (HG-aware) vs =0 reference"
+  tags: [inference, yoda, wan22, ti2v, diffusion-forcing, lora, v2, eval, mi300x]
+
+task:
+  script: "yoda/scripts/generate_yoda_wan22.py"
+  config_name: "wan22/inference"
+  overrides:
+    # Adapter supplied at submit time via -o checkpoint.yoda_lora_checkpoint=...
+    # (defaults to null here so --dry-run works without a trained adapter).
+    - 'inference.prompt="a cozy, traditional living room with a central dining area, featuring wooden furniture, a patterned rug, and a vintage chandelier with a slow dolly backward, photorealistic, 4k, soft light"'
+    - 'inference.image_path="data/real-estate-10k-mini-captioned/real-estate-10k-mini/frames/000c3ab189999a83_chunk0.jpg"'
+    # Autoregressive pyramid (stagger=1.0) exercises the per-frame-k the v2
+    # LoRA trained on; history-CFG is the axis under test.
+    - "inference.stagger=1.0"
+    - "inference.context_frames=1"
+    - "inference.text_cfg_scale=5.0"
+    - "inference.history_cfg_scale=2.0"
+    - 'inference.history_renoising_mode="vanilla"'
+    - "inference.sampling_steps=50"
+    - "inference.frame_num=81"
+    - 'inference.size="256*256"'
+    - "inference.max_area=65536"
+    - "inference.fps=16"
+    - "inference.seed=42"
+    - "inference.flow_shift=5.0"
+    - "inference.offload_model=true"
+    - 'inference.tag="v2_hgon"'
+
+resources:
+  partition: "mi300x"
+  time_limit: "1:00:00"

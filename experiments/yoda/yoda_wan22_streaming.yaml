@@ -1,0 +1,51 @@
+# Stage 2 multi-window streaming smoke (Yoda Wan2.2 TI2V-5B; unified pipeline).
+#
+# Runs YodaWan22TI2V.stream_generate() to produce a video longer than
+# one window. total_frames=241 with window_frames=121 gives 2 full
+# windows plus a partial third. Each window invokes the unified
+# denoise loop with stagger=1.0 (autoregressive pyramid) and
+# text_cfg_scale=5.0 / history_cfg_scale=0.0 (text-CFG only on base
+# Wan 2.2 / v1 LoRA - the safe path; bumping history_cfg_scale > 0
+# requires a v2 HG-aware LoRA, see TODO.md).
+#
+# Stage 2 gate (per implementation plan):
+#   - Valid 241-frame MP4 in runs/<id>/output/
+#   - boundary_frames_check.json present
+#   - Visual: 2+ windows continuous, no collapse, no boundary
+#     discontinuity. (handoff_l2 alone is insufficient - it can be
+#     ~0 even on collapsed-uniform-color windows.)
+#
+# mi300x primary. Multi-window streaming is compute-heavy; expect
+# ~20-30 minutes wall-clock on MI300X.
+
+experiment:
+  name: "yoda-wan22-streaming"
+  description: "Stage 2: multi-window sliding streaming via unified denoise (text-CFG only)"
+  tags: [inference, yoda, wan22, ti2v, diffusion-forcing, streaming, autoregressive, mi300x]
+
+task:
+  script: "yoda/scripts/generate_yoda_wan22.py"
+  config_name: "wan22/inference"
+  overrides:
+    - 'inference.prompt="Summer beach vacation style, a white cat wearing sunglasses sits on a surfboard. The fluffy-furred feline gazes directly at the camera with a relaxed expression. Blurred beach scenery forms the background featuring crystal-clear waters, distant green hills, and a blue sky dotted with white clouds."'
+    - 'inference.image_path="models/wan22/Wan2.2-TI2V-5B/examples/i2v_input.JPG"'
+    - "inference.stagger=1.0"
+    - "inference.context_frames=1"
+    - "inference.text_cfg_scale=5.0"
+    - "inference.history_cfg_scale=0.0"
+    - 'inference.history_renoising_mode="vanilla"'
+    - "inference.sampling_steps=50"
+    - "inference.frame_num=121"
+    - "inference.window_frames=121"
+    - "inference.total_frames=241"
+    - "inference.sliding_window=true"
+    - 'inference.size="1280*704"'
+    - "inference.fps=24"
+    - "inference.seed=42"
+    - "inference.flow_shift=5.0"
+    - "inference.offload_model=true"
+    - 'inference.tag="stream"'
+
+resources:
+  partition: "mi300x"
+  time_limit: "1:30:00"

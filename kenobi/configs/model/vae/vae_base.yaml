@@ -1,0 +1,21 @@
+# Base configuration for VAE model
+# This is the foundation config that other VAE configs can extend
+
+# Model architecture
+z_channels: 16
+hidden_size: 96
+deterministic: false
+
+# Dimensions
+temporal_length: 17
+resolution: 256
+vae_stride: [4, 8, 8]
+
+# Processing options
+chunk_size: 4
+use_cache: true
+
+# Device settings
+device: "cpu"
+device_id: null
+precision: "float16"

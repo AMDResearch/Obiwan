@@ -1,0 +1,88 @@
+# Yoda Wan2.2 TI2V-5B v2 LoRA fine-tuning hyperparameters.
+#
+# Extends the v1 recipe (finetune_dfot_wan22_lora.yaml) with the v2
+# diffusion-forcing augmentation that makes the history-CFG axis
+# (history_cfg_scale > 0) usable at inference:
+#   - D5 stagger-k sampling  (train on inference-time pyramid trajectories)
+#   - D6 renoised-history     (context slot corrupted via the inference HistoryRenoiser)
+#   - D7 joint text dropout   (unlock the text x history additive-CFG cube)
+#
+# Capacity stays at v1 (r=16 attention-only, D8) to isolate the augmentation
+# effect. See docs/design/wan22_v2_lora_decisions.md (D5-D9).
+
+# -- Optimizer --------------------------------------------------------
+lr: 5.0e-5
+weight_decay: 0.0
+betas: [0.9, 0.999]
+min_lr: 1.0e-7
+# Linear LR warmup epochs before cosine decay (0 = cosine only, as before).
+# Higher-capacity runs (r=64 + FFN at lr~1e-4) set this to 1 for stability.
+warmup_epochs: 0
+
+# -- Schedule (D9: real run, not the v1 200-batch proof clamp) --------
+max_epochs: 8
+gradient_accumulation_steps: 4
+effective_batch_size: 4   # batch_size * grad_accum
+batch_size: 1
+num_workers: 8
+
+# -- Mixed precision + clipping ---------------------------------------
+precision: "bf16"
+gradient_clip_val: 1.0
+gradient_clip_algorithm: "norm"
+
+# -- Validation / logging ---------------------------------------------
+val_check_interval: 1.0   # once per epoch -> one descent point per epoch
+log_every_n_steps: 10
+
+# -- I2V conditioning signal (D2) -------------------------------------
+# With p = 1 - image_dropout_prob, hard-replace latent slot 0 with the
+# encoded first frame; the remainder are T2V-style updates.
+image_dropout_prob: 0.1
+use_image_cond: true
+
+# -- v2 diffusion-forcing augmentation --------------------------------
+# D5: per-frame k sampling. "stagger" draws stagger ~ U[0,1] and reads a
+# row of generate_scheduling_matrix; stagger_zero_frac pins a fraction at
+# column-uniform (stagger=0) so full-sequence competence is retained.
+k_sampling_mode: "stagger"
+stagger_zero_frac: 0.2
+k_schedule_steps: 50
+# D6: renoised-history augmentation probability + mode (matches inference).
+history_renoising_prob: 0.5
+history_renoising_mode: "vanilla"   # "vanilla" (k_ctx=T-1) | "fractional"
+freq_noise_level: 500
+# D7: independent text-embedding dropout probability.
+text_dropout_prob: 0.1
+
+# -- LoRA (D8: v1 parity, attention-only r=16) ------------------------
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.0
+  bias: "none"
+  target_modules: null      # null -> default_attn_target_modules() = q,k,v,o
+  include_ffn: false
+
+# -- EMA (disabled for LoRA) ------------------------------------------
+ema:
+  enabled: false
+
+# -- Checkpointing ----------------------------------------------------
+checkpoint:
+  save_top_k: 2
+  monitor: "val/loss_epoch"
+  mode: "min"
+  save_last: true
+  every_n_epochs: 1
+
+# -- Logging ----------------------------------------------------------
+use_wandb: false
+wandb:
+  project: "obiwan"
+  name: "yoda-wan22-lora-v2"
+  log_model: false
+  log_video_every_n_steps: 1000
+
+# -- Random seed ------------------------------------------------------
+seed: 42

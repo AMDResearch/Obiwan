@@ -1,0 +1,35 @@
+# Kenobi WAN2.2 TI2V-5B full-quality I2V acceptance run (Phase H2).
+#
+# 1280*704 @ 24 fps, 121 frames (5 seconds), 50 sampling steps. Runs on
+# mi300x (MI300) without CPU offload; expected wall-clock ~10-20 minutes
+# per the model card's 9-minute 720P/24fps figure.
+#
+# Usage:
+#   hyperdrive run experiments/kenobi/kenobi_wan22_ti2v_5b.yaml
+#   hyperdrive run experiments/kenobi/kenobi_wan22_ti2v_5b.yaml -o 'prompt="An eagle soaring over mountains"'
+#   hyperdrive run experiments/kenobi/kenobi_wan22_ti2v_5b.yaml --dry-run
+
+experiment:
+  name: "kenobi-wan22-ti2v-5b"
+  description: "WAN2.2 TI2V-5B I2V full-quality on MI300 (1280x704, 121 frames, 50 steps)"
+  tags: [inference, kenobi, wan22, ti2v, "5b", i2v, mi300x]
+
+task:
+  script: "main.py"
+  config_name: "config_ti2v_5b"
+  # task.overrides: illustrative knobs you can pin or vary per run. Most mirror
+  # the Hydra root config defaults intentionally, to surface what's tunable;
+  # CLI ``-o`` flags override these (Hydra last-wins). ``offload_model=false``
+  # is the one entry that genuinely differs from the root default (true).
+  overrides:
+    - 'image_path="models/wan22/Wan2.2-TI2V-5B/examples/i2v_input.png"'
+    - "offload_model=false"
+    - "sampling_steps=50"
+    - "frame_num=121"
+    - 'size="1280*704"'
+    - "fps=24"
+    - "seed=-1"
+
+resources:
+  partition: "mi300x"
+  time_limit: "2:00:00"

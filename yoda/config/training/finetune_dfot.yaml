@@ -1,0 +1,60 @@
+# Yoda Training Configuration
+#
+# Hyperparameters for fine-tuning WAN2.1 with diffusion forcing
+# on RealEstate10K mini dataset (proof of concept).
+
+# Optimizer
+lr: 1.0e-5  # Lower learning rate for fine-tuning
+weight_decay: 0.01
+betas: [0.9, 0.999]
+
+# Training schedule
+# - max_epochs: how many full passes over the dataset (1 epoch = see every sample once)
+max_epochs: 10  # Proof of concept (increase for full training)
+gradient_accumulation_steps: 8
+effective_batch_size: 8  # batch_size * gradient_accumulation_steps
+
+# Batch settings
+# - batch_size: samples per forward pass (per GPU). Larger = more VRAM, fewer steps per epoch
+batch_size: 1  # Per GPU
+num_workers: 4
+
+# Mixed precision
+precision: "bf16"  # or "16" or "32"
+
+# Gradient clipping
+gradient_clip_val: 1.0
+gradient_clip_algorithm: "norm"
+
+# Validation
+val_check_interval: 500  # Check every 500 steps
+log_every_n_steps: 10
+
+# Context settings (for diffusion forcing)
+context_frames: 2  # First N frames as clean context
+context_dropout: 0.1  # Probability of forcing context frames
+
+# EMA (Exponential Moving Average)
+ema:
+  enabled: true
+  decay: 0.9999
+  update_every: 10
+
+# Checkpointing
+checkpoint:
+  save_top_k: 3
+  monitor: "val/loss"
+  mode: "min"
+  save_last: true
+  every_n_epochs: 1
+
+# Logging
+use_wandb: true
+wandb:
+  project: "obiwan"
+  name: "dfot-wan21-1.3b-re10k-mini"
+  log_model: false
+  log_video_every_n_steps: 500
+
+# Random seed
+seed: 42

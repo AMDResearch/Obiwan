@@ -1,0 +1,33 @@
+# RealEstate10K Mini Dataset Configuration
+#
+# Dataset settings for proof-of-concept training.
+
+# Dataset name
+name: "realestate10k_mini"
+
+# Split (only 'test' available for mini version)
+split: "test"  # Mini version only has test split
+
+# Video settings
+num_frames: 32  # Frames per clip
+resolution: 256  # Height and width
+
+# Data directory (cache for HF; or set local_data_dir for local videos)
+data_dir: "data/realestate10k_mini"
+# Optional: path to a local directory of .mp4 files. When set, it overrides the
+# HuggingFace download path. Leave null to fetch from HuggingFace instead.
+# Override per machine: `dataset.local_data_dir=/path/to/real-estate-10k-mini`
+local_data_dir: null
+download: true  # Auto-download from HuggingFace
+
+# Preprocessing
+normalize: true  # Normalize to [-1, 1]
+augmentation:
+  random_flip: false  # No augmentation for proof of concept
+  temporal_crop: true  # Random temporal cropping
+
+# Dataloader settings
+batch_size: 1
+num_workers: 4
+pin_memory: true
+persistent_workers: true

@@ -1,0 +1,74 @@
+# Training configuration for DiT fine-tuning
+# Phase 3 Implementation: Complete configuration with all training parameters
+
+defaults:
+  - /model/pipeline/dit/wan21_1.3b
+
+# Training settings
+batch_size: 1
+num_epochs: 100
+gradient_accumulation_steps: 1
+max_grad_norm: 1.0
+seed: 42
+
+# Optimizer configuration
+optimizer:
+  name: "adamw"
+  lr: 1.0e-4
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  eps: 1.0e-8
+
+# Learning rate scheduler configuration
+scheduler:
+  name: "cosine"
+  warmup_steps: 1000
+  total_steps: 100000
+  min_lr: 1.0e-6
+
+# Loss configuration
+loss:
+  type: "mse"
+  use_snr_weighting: false
+  min_snr_gamma: 5.0
+
+# Checkpointing configuration
+checkpoint_every: 5000
+checkpoint_dir: "checkpoints"
+resume_from: null
+save_top_k: 3
+
+# Logging configuration
+log_every: 100
+eval_every: 1000
+save_samples_every: 5000
+log_videos: false
+
+# Distributed training configuration
+num_gpus: 1
+strategy: "auto"
+precision: "16-mixed"
+
+# Data settings
+data_path: null
+num_workers: 4
+train_samples: 1000
+val_samples: 100
+
+# Video shape configuration
+video_shape: [3, 17, 256, 256]
+text_embed_shape: [77, 4096]
+
+# EMA settings
+use_ema: true
+ema_decay: 0.9999
+ema_update_every: 1
+ema_update_after_step: 0
+
+# PyTorch Lightning specific settings
+enable_progress_bar: true
+enable_model_summary: true
+deterministic: false
+
+# Profiling
+profiler: null

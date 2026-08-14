@@ -1,0 +1,14 @@
+# Loss Function Configuration
+#
+# Flow-matching loss for diffusion forcing (velocity prediction).
+# Matches WAN2.1 / SkyReels-V2.
+
+# Loss type
+loss_type: "mse"  # mse, l1, or huber
+
+# SNR weighting scheme
+weighting_scheme: "min_snr"  # uniform, snr, or min_snr
+min_snr_gamma: 5.0  # Gamma value for min-SNR weighting
+
+# Per-frame loss computation
+reduce_over_frames: true

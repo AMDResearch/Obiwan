@@ -1,0 +1,30 @@
+# Kenobi WAN2.1 T2V-1.3B text-to-video generation
+#
+# Mirrors experiments/kenobi/kenobi_wan21_t2v_14b.yaml but uses the smaller 1.3B
+# variant. Same `main.py` entry point, different Hydra config.
+#
+# Usage:
+#   hyperdrive run experiments/kenobi/kenobi_wan21_t2v_1_3b.yaml
+#   hyperdrive run experiments/kenobi/kenobi_wan21_t2v_1_3b.yaml -o 'prompt="Ocean waves at sunset"'
+#   hyperdrive run experiments/kenobi/kenobi_wan21_t2v_1_3b.yaml --dry-run
+
+experiment:
+  name: "kenobi-wan21-t2v-1_3b"
+  description: "WAN2.1 T2V-1.3B inference (832x480, 81 frames, 50 steps)"
+  tags: [inference, kenobi, wan21, t2v, "1_3b"]
+
+task:
+  script: "main.py"
+  config_name: "config_t2v_1.3b"           # kenobi/configs/config_t2v_1.3b.yaml
+  # task.overrides: illustrative knobs you can pin or vary per run. Most mirror
+  # the Hydra root config defaults intentionally, to surface what's tunable;
+  # CLI ``-o`` flags override these (Hydra last-wins).
+  overrides:
+    - "sampling_steps=50"
+    - "frame_num=81"
+    - "seed=-1"
+    - "offload_model=false"
+
+resources:
+  partition: "mi300x"
+  time_limit: "2:00:00"

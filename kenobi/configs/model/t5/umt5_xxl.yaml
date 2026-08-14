@@ -1,0 +1,24 @@
+# UMT5-XXL encoder configuration
+# Extends the base T5 config
+
+defaults:
+  - t5_base
+  - _self_
+
+# Model identification
+_target_: kenobi.models.wan21.t5.T5EncoderModel
+
+# All values inherited from t5_base
+# UMT5-XXL specific settings
+
+
+# Model loading (paths relative to project root; override or set to null to derive from pipeline checkpoint_dir)
+model_id: "Wan-AI/Wan2.1-T2V-1.3B"
+checkpoint_dir: "models/wan21/Wan2.1-T2V-1.3B"
+model_path: "models/wan21/Wan2.1-T2V-1.3B/models_t5_umt5-xxl-enc-bf16.pth"
+tokenizer_path: "models/wan21/Wan2.1-T2V-1.3B/google/umt5-xxl"
+
+# Device settings (T5 typically runs on CPU to save VRAM)
+# device: "cuda"
+# device_id: 0
+# precision: "bfloat16"

@@ -1,0 +1,45 @@
+# W21-G1: single-window autoregressive smoke (Yoda Wan2.1 T2V 1.3B; unified pipeline).
+#
+# Runs the unified YodaT2V denoise loop with the autoregressive (full
+# pyramid) schedule via stagger=1.0. This exercises the per-frame
+# vectorized UniPC + pyramid scheduling on Wan2.1 1.3B — a code path
+# that has never been exercised before this PR (the legacy Wan2.1 yoda
+# pipeline went through Euler for autoregressive scheduling, not UniPC).
+#
+# text_cfg_scale=5.0 matches the kenobi WANT2V baseline;
+# history_cfg_scale=0.0 disables the history-axis CFG so the loop runs
+# cleanly on base Wan2.1 without the OOD HG-renoised inputs.
+#
+# Single window, context_frames=0 (pure T2V). 832x480 @ 16 fps, 81 frames,
+# 50 steps. mi300x. Wall-clock ~10-15 min on MI300X.
+#
+# Usage:
+#   hyperdrive run experiments/yoda/yoda_wan21_single_window_ar.yaml
+#   hyperdrive run experiments/yoda/yoda_wan21_single_window_ar.yaml --dry-run
+
+experiment:
+  name: "yoda-wan21-ar-single-window"
+  description: "W21-G1: single-window pyramid T2V via unified denoise (text-CFG only)"
+  tags: [inference, yoda, wan21, t2v, diffusion-forcing, autoregressive, mi300x]
+
+task:
+  script: "yoda/scripts/generate_yoda.py"
+  config_name: "wan21/inference_baseline"
+  overrides:
+    - "inference.stagger=1.0"
+    - "inference.context_frames=0"
+    - "inference.text_cfg_scale=5.0"
+    - "inference.history_cfg_scale=0.0"
+    - 'inference.history_renoising_mode="vanilla"'
+    - "inference.sampling_steps=50"
+    - "inference.total_frames=81"
+    - "inference.width=832"
+    - "inference.height=480"
+    - "inference.seed=42"
+    - "inference.flow_shift=5.0"
+    - "inference.save_grid=false"
+    - 'inference.tag="ar"'
+
+resources:
+  partition: "mi300x"
+  time_limit: "1:00:00"

@@ -1,0 +1,34 @@
+# Wan2.2 TI2V-5B unified pipeline (text-and-image-to-video, 720p @ 24fps)
+#
+# Composition of DiT + VAE + T5 configs. T5 weights are identical to Wan2.1
+# (``models_t5_umt5-xxl-enc-bf16.pth``) so we reuse the existing umt5_xxl base
+# and override paths to point at the Wan2.2 checkpoint directory.
+
+defaults:
+  - dit/wan22_5b
+  - vae/wan22_vae
+  - t5/umt5_xxl
+  - _self_
+
+_target_: kenobi.models.wan22.ti2v.WanTI2V
+
+model_id: "Wan-AI/Wan2.2-TI2V-5B"
+checkpoint_dir: "models/wan22/Wan2.2-TI2V-5B"
+
+vae:
+  model_id: "Wan-AI/Wan2.2-TI2V-5B"
+  checkpoint_dir: "models/wan22/Wan2.2-TI2V-5B"
+  model_path: "models/wan22/Wan2.2-TI2V-5B/Wan2.2_VAE.pth"
+
+t5:
+  model_id: "Wan-AI/Wan2.2-TI2V-5B"
+  checkpoint_dir: "models/wan22/Wan2.2-TI2V-5B"
+  model_path: "models/wan22/Wan2.2-TI2V-5B/models_t5_umt5-xxl-enc-bf16.pth"
+  tokenizer_path: "models/wan22/Wan2.2-TI2V-5B/google/umt5-xxl"
+  # T5 defaults to CPU for single-GPU inference w/ offload (VRAM).
+  device: "cpu"
+  device_id: null
+  precision: "bfloat16"
+
+# Verbatim from ``wan/configs/shared_config.py::wan_shared_cfg.sample_neg_prompt``.
+sample_neg_prompt: "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走"

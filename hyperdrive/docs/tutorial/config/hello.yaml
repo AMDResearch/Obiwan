@@ -1,0 +1,43 @@
+# ======================================================================
+# Hello World -- Hydra Configuration
+# ======================================================================
+#
+# This file defines every parameter the hello_world.py script accepts.
+# Hydra loads it automatically because hello_world.py declares:
+#
+#     @hydra.main(config_path="config", config_name="hello")
+#
+# You can override any value from the command line:
+#
+#     python hello_world.py greeting="Bonjour" name="Galaxy"
+#
+# Or from a Hyperdrive experiment YAML (task.overrides list).
+# ======================================================================
+
+# The greeting message to print.
+greeting: "Hello"
+
+# Who (or what) to greet.
+name: "World"
+
+# How many iterations of the greeting loop to run.
+# Increase this to simulate a longer-running job.
+iterations: 5
+
+# Seconds to sleep between iterations (simulates computation).
+sleep_seconds: 1
+
+# Where to write output files.
+# Hyperdrive auto-injects this as: output_dir=<run_dir>/output
+# When running locally the default below is used.
+output_dir: "output/tutorial"
+
+# ======================================================================
+# Hydra behaviour overrides
+# ======================================================================
+# Keep the working directory at the repo root (don't let Hydra create
+# a timestamped outputs/ subdirectory and cd into it).
+hydra:
+  run:
+    dir: .
+  output_subdir: null

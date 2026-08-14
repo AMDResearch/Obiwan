@@ -1,0 +1,65 @@
+# ======================================================================
+# Hyperdrive Experiment: Hello World Tutorial
+# ======================================================================
+#
+# This experiment config tells Hyperdrive everything it needs to submit
+# the hello_world.py script to a SLURM cluster.
+#
+# It has four sections:
+#
+#   experiment   -- Metadata (name, description, tags).  Used for the
+#                   run ID, listings, and organisation.
+#
+#   task         -- What to run: the script path, which Hydra config to
+#                   load, and any Hydra CLI overrides.
+#
+#   cluster      -- Which cluster to submit to.  This is the *name* of
+#                   a YAML file in hyperdrive/configs/ (without .yaml).
+#
+#   resources    -- Optional SLURM resource overrides.  These take
+#                   precedence over the cluster config defaults.
+#
+# Submit this experiment with:
+#
+#     hyperdrive run hyperdrive/docs/tutorial/hello_experiment.yaml
+#
+# Preview the generated SLURM script without submitting:
+#
+#     hyperdrive run hyperdrive/docs/tutorial/hello_experiment.yaml --dry-run
+#
+# Override a parameter on the fly:
+#
+#     hyperdrive run hyperdrive/docs/tutorial/hello_experiment.yaml \
+#         -o 'greeting="Bonjour"' -o iterations=10
+#
+# ======================================================================
+
+experiment:
+  name: "hello-world-tutorial"
+  description: "Simplest possible Hyperdrive experiment -- prints greetings and writes output files."
+  tags: [tutorial, hello-world]
+
+task:
+  # Path to the Python script, relative to the repository root.
+  script: "hyperdrive/docs/tutorial/hello_world.py"
+
+  # Hydra --config-name.  Must match the filename in config/ (without .yaml).
+  config_name: "hello"
+
+  # Hydra CLI overrides baked into this experiment.
+  # You can add more from the CLI with ``-o key=value``.
+  overrides:
+    - 'greeting="Hello from Hyperdrive"'
+    - "iterations=3"
+    - "sleep_seconds=2"
+
+# Cluster config to use (hyperdrive/configs/local.yaml) — a generic
+# headnode/local SLURM template with base_dir "." (resolves to the cwd).
+cluster: local
+
+# SLURM resource overrides.
+# The hello-world script is CPU-only and fast, so we request minimal
+# resources to keep queue wait times short.
+resources:
+  time_limit: "00:05:00"        # 5 minutes is more than enough
+  cpus_per_task: 1              # single CPU core

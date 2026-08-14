@@ -1,0 +1,50 @@
+# W21-G2: multi-window streaming smoke (Yoda Wan2.1 T2V 1.3B; unified pipeline).
+#
+# Runs YodaT2V.stream_generate() to produce a video longer than one window.
+# Default window_frames=17 with overlap_frames=5 over total_frames=81 gives
+# 5 windows of overlapped generation. Each window invokes the unified
+# denoise loop with stagger=1.0 (autoregressive pyramid) and
+# text_cfg_scale=5.0 / history_cfg_scale=0.0 (text-CFG only on base
+# Wan2.1).
+#
+# After the first window, the trailing ``overlap_frames`` of the previously
+# generated region become the next window's clean context (cond_latent
+# slot), matching the Wan2.2 stream_generate handoff pattern.
+#
+# Stage gate:
+#   - Valid 81-frame MP4 in runs/<id>/output/
+#   - Visual: 5 windows continuous, no collapse, no boundary discontinuity.
+#
+# mi300x. Wall-clock ~15-25 min on MI300X.
+#
+# Usage:
+#   hyperdrive run experiments/yoda/yoda_wan21_streaming.yaml
+#   hyperdrive run experiments/yoda/yoda_wan21_streaming.yaml -o 'inference.prompt="A rocket launch"'
+
+experiment:
+  name: "yoda-wan21-streaming"
+  description: "W21-G2: multi-window sliding streaming via unified denoise (text-CFG only)"
+  tags: [inference, yoda, wan21, t2v, diffusion-forcing, streaming, autoregressive, mi300x]
+
+task:
+  script: "yoda/scripts/generate_yoda.py"
+  config_name: "wan21/inference"
+  overrides:
+    - 'inference.prompt="A cat sitting on a windowsill watching birds fly by"'
+    - "inference.sliding_window=true"
+    - "inference.total_frames=81"
+    - "inference.window_frames=17"
+    - "inference.overlap_frames=5"
+    - "inference.context_frames=0"
+    - "inference.stagger=1.0"
+    - "inference.text_cfg_scale=5.0"
+    - "inference.history_cfg_scale=0.0"
+    - 'inference.history_renoising_mode="vanilla"'
+    - "inference.sampling_steps=50"
+    - "inference.seed=42"
+    - "inference.flow_shift=5.0"
+    - 'inference.tag="stream"'
+
+resources:
+  partition: "mi300x"
+  time_limit: "1:30:00"

@@ -1,0 +1,44 @@
+# Stage 3 LoRA proof-training (Yoda Wan2.2 TI2V-5B DF).
+#
+# Attention-only LoRA fine-tune (r=16, alpha=32) on RealEstate10K-mini
+# with I2V image-dropout=0.1. Target: demonstrate loss descent > 10%
+# end-to-end within a single mi300x node in 4 hours.
+#
+# Stage 3 gate (per implementation plan section 3, Commit 8):
+#   1. Training loss descends >10% from epoch 0 to epoch 2 on validation
+#      subset. Enforced by the exit-code gate in train_yoda_wan22.py.
+#   2. LoRA checkpoint saves and loads cleanly (SaveLoraCallback on
+#      train_end + unit-tested round-trip in tests/yoda/test_lora_wrap.py).
+#   3. Post-FT Stage 2 streaming output differs qualitatively from base
+#      (verified by rerunning experiments/yoda/yoda_wan22_streaming.yaml with
+#      the saved adapter loaded via PeftModel.from_pretrained).
+#
+# Parallelization note: Stage 3 training and Stage 2 streaming inference
+# can run concurrently on mi300x once Stage 1 passes (plan section 5).
+
+experiment:
+  name: "yoda-wan22-lora-proof"
+  description: "Stage 3 proof: Wan2.2 5B attention-only LoRA fine-tune (r=16, ~400 steps)"
+  tags: [training, yoda, wan22, ti2v, diffusion-forcing, lora, mi300x]
+
+task:
+  script: "yoda/scripts/train_yoda_wan22.py"
+  config_name: "wan22/train"
+  overrides:
+    - "training.max_epochs=2"
+    - "trainer.limit_train_batches=200"
+    - "trainer.limit_val_batches=20"
+    - "training.val_check_interval=50"
+    - "training.batch_size=1"
+    - "training.gradient_accumulation_steps=4"
+    - "training.lr=5.0e-5"
+    - "training.image_dropout_prob=0.1"
+    - "training.lora.r=16"
+    - "training.lora.alpha=32"
+    - "run_proof_validation=true"
+
+resources:
+  # Adequate for LoRA training (base weights frozen; grad_accum=4 on MI300).
+  partition: "mi300x"
+  time_limit: "4:00:00"
+  cpus_per_task: 32

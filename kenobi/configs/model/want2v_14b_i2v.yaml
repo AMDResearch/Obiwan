@@ -1,0 +1,34 @@
+# WAN2.1 I2V-14B pipeline (Hydra: +model=model/want2v_14b_i2v from kenobi/configs)
+
+defaults:
+  - dit/wan21_14b_i2v
+  - vae/wan21_vae
+  - t5/umt5_xxl
+  - clip/wan_i2v_clip
+  - _self_
+
+_target_: kenobi.models.wan21.wani2v.WANI2V
+
+model_id: "Wan-AI/Wan2.1-I2V-14B-720P"
+checkpoint_dir: "models/wan21/Wan2.1-I2V-14B-720P"
+
+vae:
+  model_id: "Wan-AI/Wan2.1-I2V-14B-720P"
+  checkpoint_dir: "models/wan21/Wan2.1-I2V-14B-720P"
+  model_path: "models/wan21/Wan2.1-I2V-14B-720P/Wan2.1_VAE.pth"
+
+t5:
+  model_id: "Wan-AI/Wan2.1-I2V-14B-720P"
+  checkpoint_dir: "models/wan21/Wan2.1-I2V-14B-720P"
+  model_path: "models/wan21/Wan2.1-I2V-14B-720P/models_t5_umt5-xxl-enc-bf16.pth"
+  tokenizer_path: "models/wan21/Wan2.1-I2V-14B-720P/google/umt5-xxl"
+
+clip:
+  stub_mode: false
+  strict_checkpoint: true
+  checkpoint_path: "models/wan21/Wan2.1-I2V-14B-720P/models_clip_open-clip-xlm-roberta-large-vit-huge-14.pth"
+  device: "cuda"
+  device_id: 0
+  precision: "bfloat16"
+
+sample_neg_prompt: "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走"

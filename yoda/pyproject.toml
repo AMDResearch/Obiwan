@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=45", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yoda-dfot"
+version = "0.1.0"
+description = "History-Guided Diffusion Forcing for WAN2.1 Text-to-Video Generation"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+keywords = ["diffusion-forcing", "history-guidance", "text-to-video", "wan21"]
+authors = [
+    {name = "Obiwan Contributors"}
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+dependencies = [
+    "torch>=2.0.0",
+    "pytorch-lightning>=2.0.0",
+    "einops>=0.7.0",
+    "omegaconf>=2.3.0",
+    "hydra-core>=1.3.0",
+    "wandb>=0.15.0",
+    "tensorboard>=2.14.0",
+    "transformers>=4.30.0",
+    "diffusers>=0.21.0",
+    "accelerate>=0.20.0",
+    "datasets>=2.14.0",
+    "Pillow>=9.0.0",
+    "av>=10.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "black>=23.0",
+    "isort>=5.12",
+    "flake8>=6.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/ORG/obiwan"
+Documentation = "https://github.com/ORG/obiwan/tree/main/yoda/docs"
+Repository = "https://github.com/ORG/obiwan"
+
+[tool.black]
+line-length = 100
+target-version = ["py310", "py311", "py312"]
+
+[tool.isort]
+profile = "black"
+line_length = 100

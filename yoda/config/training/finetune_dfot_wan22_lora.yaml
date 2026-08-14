@@ -1,0 +1,69 @@
+# Yoda Wan2.2 TI2V-5B LoRA fine-tuning hyperparameters.
+#
+# Stage 3 gate target: loss descends >10% on validation subset over the
+# proof-training window (plan section 3, Commit 8). Budget: 8 GPUs, 4hr,
+# max_epochs=2, limit_train_batches=200 (~400 steps total, enough to
+# demonstrate loss descent at r=16 attention-only LoRA).
+
+# -- Optimizer --------------------------------------------------------
+lr: 5.0e-5
+weight_decay: 0.0
+betas: [0.9, 0.999]
+min_lr: 1.0e-7
+
+# -- Schedule ---------------------------------------------------------
+max_epochs: 2
+gradient_accumulation_steps: 4
+effective_batch_size: 4   # batch_size * grad_accum
+batch_size: 1
+num_workers: 4
+
+# -- Mixed precision + clipping ---------------------------------------
+precision: "bf16"
+gradient_clip_val: 1.0
+gradient_clip_algorithm: "norm"
+
+# -- Validation / logging ---------------------------------------------
+val_check_interval: 50
+log_every_n_steps: 10
+
+# -- I2V fine-tuning signal -------------------------------------------
+# When batch["image"] is present (dataset.return_image=true), the lightning
+# module applies the I2V replace with probability 1 - image_dropout_prob.
+# image_dropout_prob = 0.1 -> 90% I2V updates, 10% T2V-style updates.
+image_dropout_prob: 0.1
+use_image_cond: true
+
+# -- LoRA (Commit 6) --------------------------------------------------
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.0
+  bias: "none"
+  # Attention-only by default per plan section 3. Set target_modules: null
+  # to use the wrapper's default_attn_target_modules().
+  target_modules: null
+  include_ffn: false
+
+# -- EMA (disabled for LoRA; adapter is already regularised) ---------
+ema:
+  enabled: false
+
+# -- Checkpointing ---------------------------------------------------
+checkpoint:
+  save_top_k: 2
+  monitor: "val/loss_epoch"
+  mode: "min"
+  save_last: true
+  every_n_epochs: 1
+
+# -- Logging --------------------------------------------------------
+use_wandb: false            # default off; flip on for longer runs
+wandb:
+  project: "obiwan"
+  name: "yoda-wan22-lora-proof"
+  log_model: false
+  log_video_every_n_steps: 1000
+
+# -- Random seed ----------------------------------------------------
+seed: 42

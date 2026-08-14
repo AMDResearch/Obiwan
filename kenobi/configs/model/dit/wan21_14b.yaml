@@ -1,0 +1,26 @@
+# WAN2.1 14B T2V DiT — architecture matches Hugging Face config.json for Wan-AI/Wan2.1-T2V-14B
+# Weights: sharded diffusion_pytorch_model-*.safetensors + index (loaded via load_diffusion_pytorch_state_dict)
+
+defaults:
+  - dit_base
+  - _self_
+
+_target_: kenobi.models.wan21.dit.WanDiTModel
+
+model_id: "Wan-AI/Wan2.1-T2V-14B"
+checkpoint_dir: "models/wan21/Wan2.1-T2V-14B"
+model_path: null
+load_weights: true
+
+# HF Wan2.1-T2V-14B config.json
+dim: 5120
+num_layers: 40
+num_heads: 40
+ffn_dim: 13824
+
+# Default to SDPA for broad compatibility; override with dit.attention_type=flash if validated on your stack
+attention_type: flash
+
+device: "cuda"
+device_id: 0
+precision: "bfloat16"

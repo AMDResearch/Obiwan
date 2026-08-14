@@ -1,0 +1,245 @@
+#!/bin/bash
+#SBATCH --job-name={{ job_name }}
+#SBATCH --partition={{ partition }}
+#SBATCH --nodes={{ nodes }}
+#SBATCH --ntasks={{ ntasks }}
+#SBATCH --ntasks-per-node={{ ntasks_per_node }}
+#SBATCH --cpus-per-task={{ cpus_per_task }}
+{%- if gpus_per_node %}
+#SBATCH --gpus-per-node={{ gpus_per_node }}
+{%- endif %}
+{%- if mem_per_node %}
+#SBATCH --mem={{ mem_per_node }}
+{%- endif %}
+#SBATCH --time={{ time_limit }}
+{%- if account %}
+#SBATCH --account={{ account }}
+{%- endif %}
+{%- if qos %}
+#SBATCH --qos={{ qos }}
+{%- endif %}
+{%- if constraint %}
+#SBATCH --constraint={{ constraint }}
+{%- endif %}
+#SBATCH --output={{ log_dir }}/slurm-%j.out
+#SBATCH --error={{ log_dir }}/slurm-%j.err
+# Propagate submit-time env (e.g. HF_TOKEN from your interactive shell after ~/.bashrc).
+#SBATCH --export=ALL
+{%- if array_size %}
+#SBATCH --array=0-{{ array_size - 1 }}
+{%- endif %}
+
+# ── Job information ──────────────────────────────────────────────────
+echo "================================================================"
+echo "Experiment: {{ experiment_name }}"
+echo "Job Name:   {{ job_name }}"
+echo "Job ID:     $SLURM_JOB_ID"
+{%- if array_size %}
+echo "Array Task: $SLURM_ARRAY_TASK_ID"
+{%- endif %}
+echo "Partition:  {{ partition }}"
+echo "Nodes:      {{ nodes }}"
+echo "GPUs/node:  {{ gpus_per_node | default('N/A') }}"
+echo "Start Time: $(date)"
+echo "================================================================"
+echo ""
+
+# ── Working directory ────────────────────────────────────────────────
+{%- if model_stage and model_stage.enabled %}
+# Per-cluster model staging: rsync shared-FS snapshots to node-local
+# {{ model_stage.scratch_base }}/models, then run the task from a per-job
+# ephemeral workdir on /scratch whose ``models/`` symlinks at the staged copy.
+# Avoids many-node parallel reads against the shared filesystem.
+SHARED_BASE="{{ base_dir }}"
+SOURCE_MODELS="${SHARED_BASE}/{{ model_stage.source }}"
+SCRATCH_BASE="{{ model_stage.scratch_base }}"
+SCRATCH_MODELS="${SCRATCH_BASE}/models"
+JOB_WORKDIR="${SCRATCH_BASE}/runs/${SLURM_JOB_ID}"
+
+mkdir -p "${SCRATCH_BASE}" "${SCRATCH_MODELS}" "${JOB_WORKDIR}"
+
+# Stage models once per node, serialized via flock so concurrent jobs on the
+# same node don't race. Each path uses a fingerprint marker (max mtime of
+# config.json / *.safetensors.index.json / *.pth in the source). When the
+# fingerprint changes, the stale dst is wiped and re-rsynced; otherwise the
+# job logs ``cache hit`` and continues.
+(
+  flock 9
+  for p in {{ model_stage.paths | join(' ') }}; do
+    src="${SOURCE_MODELS}/${p}"
+    dst="${SCRATCH_MODELS}/${p}"
+    if [ ! -d "${src}" ]; then
+      echo "[stage] $(date -Is) WARN: source missing, skip: ${src}"
+      continue
+    fi
+    fpval=$(
+      find "${src}" -maxdepth 2 \
+        \( -name 'config.json' \
+           -o -name '*.safetensors.index.json' \
+           -o -name '*.pth' \) -printf '%T@\n' 2>/dev/null \
+        | sort -nr | head -1
+    )
+    fpval="${fpval%.*}"
+    [ -z "${fpval}" ] && fpval="0"
+    marker="${dst}/.stage_complete_${fpval}"
+    if [ -f "${marker}" ]; then
+      echo "[stage] $(date -Is) cache hit ${p} (fp=${fpval})"
+      continue
+    fi
+    echo "[stage] $(date -Is) rsync ${p} -> ${dst} (fp=${fpval})"
+    # On fingerprint change wipe stale content; first stage just creates dst.
+    if [ -d "${dst}" ]; then
+      rm -rf "${dst}"
+    fi
+    mkdir -p "${dst}"
+    if ! rsync {{ model_stage.rsync_args }} "${src}/" "${dst}/"; then
+      echo "[stage] $(date -Is) ERROR: rsync failed for ${p}"
+      exit 1
+    fi
+    # Sweep any prior-fingerprint markers, then place ours.
+    find "${dst}" -maxdepth 1 -name '.stage_complete_*' -delete
+    touch "${marker}"
+    echo "[stage] $(date -Is) done ${p} (fp=${fpval})"
+  done
+) 9> "${SCRATCH_BASE}/.stage.lock"
+
+# Build a per-job ephemeral workdir on /scratch: symlink farm of
+# ${SHARED_BASE} entries with ``models/`` redirected to the staged copy.
+# Cleanup is the few-KB symlink farm only; staged models persist for next job.
+shopt -s dotglob nullglob
+for entry in "${SHARED_BASE}"/*; do
+  name="$(basename "${entry}")"
+  if [ "${name}" = "models" ]; then
+    continue
+  fi
+  ln -sfn "${entry}" "${JOB_WORKDIR}/${name}"
+done
+shopt -u dotglob nullglob
+ln -sfn "${SCRATCH_MODELS}" "${JOB_WORKDIR}/models"
+
+cd "${JOB_WORKDIR}"
+trap 'rm -rf "${JOB_WORKDIR}"' EXIT
+echo "Working directory: $(pwd) (model_stage on /scratch)"
+{%- else %}
+cd {{ base_dir }}
+echo "Working directory: $(pwd)"
+{%- endif %}
+echo ""
+
+# ── ROCm (Lmod) ───────────────────────────────────────────────────────
+# Batch shells are non-login: `module` is undefined until Lmod/Modules init runs.
+# Without this, `module load rocm` fails silently (no set -e), PyTorch may not see
+# HIP, and Triton/flash-attn can raise "0 active drivers" at import time.
+if [ -f /usr/share/lmod/lmod/init/bash ]; then
+  # shellcheck source=/dev/null
+  . /usr/share/lmod/lmod/init/bash
+elif [ -f /etc/profile.d/modules.sh ]; then
+  # shellcheck source=/dev/null
+  . /etc/profile.d/modules.sh
+fi
+
+if command -v module >/dev/null 2>&1; then
+  module load rocm
+  echo "ROCm module: loaded (module load rocm)"
+else
+  echo "WARNING: could not run 'module load rocm' (module not in PATH after Lmod init)."
+  echo "  If jobs fail with Triton '0 active drivers', source your site's module init here."
+fi
+echo ""
+
+# ── Virtual environment ──────────────────────────────────────────────
+if [ ! -f "{{ base_dir }}/venv/bin/activate" ]; then
+    echo "================================================================"
+    echo "ERROR: Virtual environment not found at {{ base_dir }}/venv"
+    echo "================================================================"
+    echo ""
+    echo "Fix: SSH to the cluster and run 'make venv' from the repo root."
+    echo "================================================================"
+    exit 1
+fi
+
+echo "Activating virtual environment..."
+source {{ base_dir }}/venv/bin/activate
+
+# Flush Python/Hydra logs to slurm-*.out promptly (long HF downloads otherwise look "stuck").
+export PYTHONUNBUFFERED=1
+
+# ── Environment variables ────────────────────────────────────────────
+export FLASH_ATTENTION_TRITON_AMD_ENABLE="TRUE"
+export BUILD_TYPE="rocm"
+export PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True"
+{%- if env_vars %}
+{% for key, value in env_vars.items() %}
+export {{ key }}="{{ value }}"
+{%- endfor %}
+{%- endif %}
+
+{%- if python_init and python_init.pythonpath_prepend %}
+# ── Python startup hooks (per-cluster) ───────────────────────────────
+# Prepend each listed dir (resolved as ``${base_dir}/<rel>``) to PYTHONPATH so
+# any ``sitecustomize.py`` inside is auto-imported by the standard ``site``
+# module on Python startup. Independent of model_stage; works with or without
+# the per-job /scratch workdir because we use absolute paths.
+{% for rel in python_init.pythonpath_prepend %}
+_PI_DIR="{{ base_dir }}/{{ rel }}"
+if [ -d "${_PI_DIR}" ]; then
+  export PYTHONPATH="${_PI_DIR}:${PYTHONPATH:-}"
+  echo "PYTHONPATH prepended: ${_PI_DIR}"
+else
+  echo "WARNING: python_init dir not found, skipping: ${_PI_DIR}"
+fi
+{%- endfor %}
+unset _PI_DIR
+echo ""
+{%- endif %}
+
+# ── Environment info ─────────────────────────────────────────────────
+echo "Python: $(which python)"
+echo "Python version: $(python --version)"
+echo ""
+
+echo "GPU Information:"
+if command -v nvidia-smi &> /dev/null; then
+    nvidia-smi
+elif command -v rocm-smi &> /dev/null; then
+    rocm-smi
+fi
+echo ""
+
+# ── Output directory ─────────────────────────────────────────────────
+mkdir -p {{ log_dir }}/output
+echo "Run directory: {{ log_dir }}"
+echo ""
+
+# ── Run experiment ───────────────────────────────────────────────────
+echo "================================================================"
+echo "Starting experiment..."
+echo "Command: {{ script_command }}"
+echo "================================================================"
+echo ""
+
+{{ script_command }}
+
+exit_code=$?
+
+# Drop a deterministic terminal marker for hyperdrive's disk-based status
+# probe (used on clusters without slurmdbd, where sacct is unavailable).
+# Atomic rename so a reader never sees a half-written file.
+echo "$exit_code" > {{ log_dir }}/exit_code.txt.tmp
+mv {{ log_dir }}/exit_code.txt.tmp {{ log_dir }}/exit_code.txt
+
+echo ""
+echo "================================================================"
+echo "Experiment finished with exit code: $exit_code"
+
+if [ -d "{{ log_dir }}/output" ]; then
+    echo ""
+    echo "Output files:"
+    ls -lh {{ log_dir }}/output/ 2>/dev/null || echo "  (none)"
+fi
+
+echo ""
+echo "End Time: $(date)"
+echo "================================================================"
+
+exit $exit_code

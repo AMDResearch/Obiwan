@@ -1,0 +1,26 @@
+# Same as hello_experiment.yaml but targets the local subprocess cluster.
+# Copy hyperdrive/configs/local_workstation.yaml to set cluster.base_dir, then:
+#
+#   hyperdrive run hyperdrive/docs/tutorial/hello_experiment_subprocess.yaml
+#   hyperdrive run hyperdrive/docs/tutorial/hello_experiment_subprocess.yaml --dry-run
+#
+# Or override cluster on the CLI:
+#   hyperdrive run hyperdrive/docs/tutorial/hello_experiment.yaml --cluster local_workstation
+
+experiment:
+  name: "hello-world-tutorial"
+  description: "Hello world via local subprocess runner (no SLURM)."
+  tags: [tutorial, hello-world, subprocess]
+
+task:
+  script: "hyperdrive/docs/tutorial/hello_world.py"
+  config_name: "hello"
+  overrides:
+    - 'greeting="Hello from subprocess"'
+    - "iterations=2"
+    - "sleep_seconds=1"
+
+cluster: local_workstation
+
+resources:
+  cpus_per_task: 1

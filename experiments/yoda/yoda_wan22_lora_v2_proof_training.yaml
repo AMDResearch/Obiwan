@@ -1,0 +1,41 @@
+# v2 LoRA proof-training (Yoda Wan2.2 TI2V-5B DF, HG-aware augmentation).
+#
+# Attention-only LoRA fine-tune (r=16, alpha=32) on the captioned, pre-chunked
+# RealEstate10K-mini with the v2 augmentation: stagger-k sampling (D5),
+# renoised-history (D6), and joint text dropout (D7). Unlike the v1 proof,
+# this trains the renoised-history input distribution so history_cfg_scale>0
+# becomes usable at inference.
+#
+# Gate (reuses train_yoda_wan22.py's loss-descent check):
+#   1. val loss descends >10% from epoch 0 to final epoch -> exit 0.
+#   2. LoRA adapter saves cleanly (SaveLoraCallback on train_end ->
+#      runs/<run_id>/output/lora/).
+#   3. (manual / eval experiment) post-FT render at history_cfg_scale>0
+#      differs from base / from history_cfg_scale=0.
+#
+# Decisions: docs/design/wan22_v2_lora_decisions.md (D5-D11).
+
+experiment:
+  name: "yoda-wan22-lora-v2-proof"
+  description: "v2 proof: Wan2.2 5B attention-only LoRA, HG-aware augmentation (stagger-k + renoised-history + text dropout)"
+  tags: [training, yoda, wan22, ti2v, diffusion-forcing, lora, v2, mi300x]
+
+task:
+  script: "yoda/scripts/train_yoda_wan22.py"
+  config_name: "wan22/train_v2"
+  overrides:
+    # Bounded PROOF budget so the loss-descent gate completes well within the
+    # 6h limit with >=2 clean per-epoch descent points (the full-split,
+    # 8-epoch budget in wan22/train_v2.yaml is for a real quality run, not the
+    # proof). 4 epochs x 400 shuffled train micro-batches + 30 val each.
+    - "trainer.max_epochs=4"
+    - "training.max_epochs=4"
+    - "trainer.limit_train_batches=400"
+    - "trainer.limit_val_batches=30"
+    # Pin the proof gate explicitly so it cannot be silently disabled.
+    - "run_proof_validation=true"
+
+resources:
+  partition: "mi300x"
+  time_limit: "6:00:00"
+  cpus_per_task: 112

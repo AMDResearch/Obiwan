@@ -1,0 +1,10 @@
+# Base configuration for T5 encoder model
+
+# Model settings
+text_len: 512
+
+
+# Device settings (T5 typically runs on CPU to save VRAM)
+device: "cpu"
+device_id: null
+precision: "bfloat16"

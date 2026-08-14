@@ -1,0 +1,31 @@
+# Root config for Wan2.2 TI2V-5B via main.py
+#
+# Usage:
+#   python main.py --config-name=config_ti2v_5b
+#   python main.py --config-name=config_ti2v_5b image_path=models/wan22/Wan2.2-TI2V-5B/examples/i2v_input.JPG
+# Hyperdrive: task.config_name=config_ti2v_5b (see experiments/kenobi/kenobi_wan22_ti2v_5b.yaml)
+
+defaults:
+  - model/wanti2v_5b
+  - _self_
+
+# --- Generation parameters (all keys consumed by main.py) ---
+prompt: "Summer beach vacation style, a white cat wearing sunglasses sits on a surfboard."
+# Conditioning frame path (relative to repo root or absolute). Unset / empty =>
+# pure text-to-video mode. A reference example is shipped in the Wan2.2 tree.
+image_path: "models/wan22/Wan2.2-TI2V-5B/examples/i2v_input.png"
+size: "1280*704"
+# Must satisfy ``(frame_num - 1) % 4 == 0`` so the VAE can chunk 1 + (T-1)//4.
+frame_num: 121
+sampling_steps: 50
+# int: reproducible; -1 or string random/auto: torch.seed() each run (see main._materialize_seed)
+seed: -1
+guide_scale: 5.0
+neg_prompt: ""
+offload_model: true
+# Hint for I2V output-size search (reference default: 704 * 1280 = 901120 px).
+max_area: 901120
+
+# --- Output ---
+output_dir: output
+fps: 24

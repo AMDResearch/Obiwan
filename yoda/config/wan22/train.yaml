@@ -1,0 +1,71 @@
+# @package _global_
+# Yoda Wan2.2 TI2V-5B training root (Stage 3 proof + future full runs).
+#
+# Composes the Wan2.2 model, the LoRA fine-tune hyperparameters, the
+# diffusion-forcing loss, and the RealEstate10K-mini dataset. Dataset
+# runs with return_image=true so the Lightning module can do the I2V
+# hard-replace.
+#
+# Usage (from repo root):
+#   python yoda/scripts/train_yoda_wan22.py
+#   python yoda/scripts/train_yoda_wan22.py training.max_epochs=5
+#   python yoda/scripts/train_yoda_wan22.py --config-name=wan22/train \
+#       trainer.limit_train_batches=200 training.max_epochs=2
+#
+# Hyperdrive-gated proof run:
+#   hyperdrive run experiments/yoda/yoda_wan22_lora_proof_training.yaml
+
+defaults:
+  - /model: yoda_wan22_5b
+  - /training: finetune_dfot_wan22_lora
+  - /loss: dfot_loss
+  - /dataset: realestate10k_mini
+  - _self_
+
+# Dataset: enable I2V conditioning stream for training.
+dataset:
+  return_image: true
+
+# Override the Wan2.2 model sub-configs for training. The inference default
+# places T5 on CPU (single-GPU + offload choreography), but during training
+# the entire pipeline stays on GPU and there is no offload/park choreography.
+# Pinning T5 to CUDA avoids the text_encoder(ids[cuda], weights[cpu]) device
+# mismatch that bit the first Stage 3 proof run.
+model:
+  t5:
+    device: "cuda"
+    device_id: 0
+
+# -- Trainer (PyTorch Lightning) -------------------------------------
+trainer:
+  accelerator: "gpu"
+  devices: 1
+  strategy: "auto"
+  precision: "bf16"
+  max_epochs: 2
+  gradient_clip_val: 1.0
+  accumulate_grad_batches: 4
+  val_check_interval: 50
+  log_every_n_steps: 10
+  enable_checkpointing: true
+  enable_progress_bar: true
+  enable_model_summary: true
+  deterministic: false
+  # Proof run defaults; Hyperdrive overrides these for a longer schedule.
+  limit_train_batches: 200
+  limit_val_batches: 20
+  limit_test_batches: null
+  fast_dev_run: false
+
+# -- Output paths ---------------------------------------------------
+output_dir: "outputs/${now:%Y-%m-%d}/${now:%H-%M-%S}"
+checkpoint_dir: "${output_dir}/checkpoints"
+log_dir: "${output_dir}/logs"
+lora_dir: "${output_dir}/lora"
+
+# -- Seed ----------------------------------------------------------
+seed: 42
+
+# Mirror the Wan2.1 run_proof_validation flag so the gate check reuses
+# the existing loss-descent helper.
+run_proof_validation: true

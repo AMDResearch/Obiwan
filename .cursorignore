@@ -1,0 +1,19 @@
+# Paths excluded from indexing: large, generated, or environment-specific.
+venv/
+models/
+runs/
+output/
+outputs/
+cluster_results/
+data/
+
+# Downloaded wheels (ROCm PyTorch builds land at the repo root).
+*.whl
+
+# Build and cache artifacts.
+__pycache__/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/

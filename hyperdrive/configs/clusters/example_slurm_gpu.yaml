@@ -1,0 +1,71 @@
+# ============================================================================
+# HYPERDRIVE MACHINE PROFILE: example_slurm_gpu  (TEMPLATE - copy and edit)
+# ----------------------------------------------------------------------------
+# A worked example of a machine profile. Copy this file to
+# configs/clusters/<your-machine>.yaml, fill in the header from your site's
+# `sinfo` output, and adjust the slurm defaults.
+#
+# status:        template
+# ssh_alias:     example            # ~/.ssh/config -> HostName, User, IdentityFile
+# vpn_required:  no
+# login_shell:   bash
+# host_key_note: none
+# auth:          resolved from ~/.ssh/config (use_ssh_config: true)
+# proxy_jump:    none
+# partitions:                       # name(default*) | GRES
+#   - gpu*       | gpu:8
+# cpus_per_node: 64
+# whole_node:    no
+# account:       none    qos: none
+# verified:      n/a (template)
+# ----------------------------------------------------------------------------
+# Machine facts only: no base_dir, no sync, no results. Those belong in a
+# project overlay (configs/projects/<project>.yaml) so one machine profile can
+# serve several repositories. Compose the two in a combo file:
+#
+#   extends: [clusters/example_slurm_gpu, projects/example_project]
+#
+# Field reference: hyperdrive/docs/cluster_config_reference.md
+# Registry and discovery runbook: hyperdrive/docs/clusters.md
+# ============================================================================
+
+cluster:
+  # An ~/.ssh/config Host alias. With use_ssh_config: true, hyperdrive reads
+  # HostName / User / Port / IdentityFile / ProxyJump from that entry, so no
+  # username or key path is ever stored in this file.
+  hostname: "example"
+  use_ssh_config: true
+
+slurm:
+  partition: "gpu"
+  default_nodes: 1
+  default_ntasks: 1
+  default_ntasks_per_node: 1
+  default_cpus_per_task: 8
+  # Leave null unless you know your partition's GRES syntax. Setting it emits
+  # `#SBATCH --gpus-per-node=...`, which SLURM rejects when the partition
+  # expects a different form. Request GPUs per experiment instead.
+  default_gpus_per_node: null
+  default_time_limit: "4:00:00"
+  default_mem_per_node: null
+  account: null
+  qos: null
+  constraint: null
+
+# Optional: stage large read-only assets from a shared filesystem to node-local
+# scratch before the job runs. Useful when the shared filesystem is slow or
+# when many concurrent jobs would hammer it. Remove the block to disable.
+model_stage:
+  enabled: true
+  source: "models"
+  scratch_base: "/scratch/${USER}/example-project"
+  paths:
+    - "wan21/Wan2.1-T2V-1.3B"
+  rsync_args: "-a --info=stats1 --exclude .cache/"
+
+# Optional: prepend a directory to PYTHONPATH so a `sitecustomize.py` runs at
+# interpreter startup on the compute node. This is the escape hatch for
+# site-specific runtime workarounds that must apply before any import.
+python_init:
+  pythonpath_prepend:
+    - "hyperdrive/site/example"

@@ -1,0 +1,27 @@
+# Root config for WAN2.1 image-to-video (I2V-14B) via main.py
+# Usage:
+#   python main.py --config-name=config_i2v_14b
+#   python main.py --config-name=config_i2v_14b image_path=/path/to/first_frame.jpg
+# Hyperdrive: task.config_name=config_i2v_14b (see experiments/kenobi/kenobi_wan21_i2v_14b.yaml)
+
+defaults:
+  - model/want2v_14b_i2v
+  - _self_
+
+# --- Generation parameters (all keys consumed by main.py) ---
+prompt: "A cat sitting on a windowsill watching birds fly by"
+# Conditioning frame: path relative to repo root (or absolute). Shipped under Wan Hub tree after download.
+image_path: "models/wan21/Wan2.1-I2V-14B-720P/examples/i2v_input.png"
+size: "1280*720"
+# 4N+1 format: Wan VAE processes frame 0 alone then chunks of 4. 81 = 4*20 + 1 (same as original Wan2.1).
+frame_num: 81
+sampling_steps: 50
+# int: reproducible; -1 or string random/auto: torch.seed() each run (see main._materialize_seed)
+seed: -1
+guide_scale: 5.0
+neg_prompt: ""
+offload_model: true
+
+# --- Output ---
+output_dir: output
+fps: 16

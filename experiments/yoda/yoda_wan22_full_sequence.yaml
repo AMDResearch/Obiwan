@@ -1,0 +1,53 @@
+# Full-sequence (column-uniform) MP4 generation (Yoda Wan2.2 TI2V-5B; unified pipeline).
+#
+# Confirms that the unified denoise loop at stagger=0.0 (column-uniform
+# schedule) + text_cfg_scale=5.0 + history_cfg_scale=0.0 produces a
+# meaningful video on base Wan 2.2. This is the visual analog of the
+# Stage 0 parity gate (`yoda_wan22_parity_smoke.yaml`) which only
+# compares pre-VAE latents -- this experiment runs the same settings
+# end-to-end through `generate_yoda_wan22.py` so the VAE decode + MP4
+# are produced and can be inspected.
+#
+# Same prompt / image / seed / shift as the parity smoke so the latent
+# numerics are directly comparable; uses the production sampling_steps
+# (50) and frame_num (121) so the resulting MP4 is full-quality (not
+# the parity smoke's reduced 10-step / 21-frame diagnostic).
+#
+# Expected: a 121-frame MP4 at 1280x704 / 24 fps showing the prompted
+# scene without uniform-color collapse. Visually equivalent to
+# `main.py --config-name=config_ti2v_5b` at the same prompt/image.
+#
+# 1280x704 @ 24 fps, 121 frames, 50 steps. mi300x.
+#
+# Usage:
+#   hyperdrive run experiments/yoda/yoda_wan22_full_sequence.yaml
+#   hyperdrive run experiments/yoda/yoda_wan22_full_sequence.yaml --dry-run
+
+experiment:
+  name: "yoda-wan22-full-sequence"
+  description: "Stage 0 visual: column-uniform unified denoise (stagger=0, text-CFG only) end-to-end MP4"
+  tags: [inference, yoda, wan22, ti2v, diffusion-forcing, full-sequence, mi300x]
+
+task:
+  script: "yoda/scripts/generate_yoda_wan22.py"
+  config_name: "wan22/inference"
+  overrides:
+    - 'inference.prompt="Summer beach vacation style, a white cat wearing sunglasses sits on a surfboard. The fluffy-furred feline gazes directly at the camera with a relaxed expression. Blurred beach scenery forms the background featuring crystal-clear waters, distant green hills, and a blue sky dotted with white clouds."'
+    - 'inference.image_path="models/wan22/Wan2.2-TI2V-5B/examples/i2v_input.JPG"'
+    - "inference.stagger=0.0"
+    - "inference.context_frames=1"
+    - "inference.text_cfg_scale=5.0"
+    - "inference.history_cfg_scale=0.0"
+    - 'inference.history_renoising_mode="vanilla"'
+    - "inference.sampling_steps=50"
+    - "inference.frame_num=121"
+    - 'inference.size="1280*704"'
+    - "inference.fps=24"
+    - "inference.seed=42"
+    - "inference.flow_shift=5.0"
+    - "inference.offload_model=true"
+    - 'inference.tag="fullseq"'
+
+resources:
+  partition: "mi300x"
+  time_limit: "1:00:00"

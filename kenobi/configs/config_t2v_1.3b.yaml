@@ -1,0 +1,25 @@
+# Root config for WAN2.1 text-to-video (T2V-1.3B) via main.py
+# Compose pipeline and define app-level defaults. Override from CLI: prompt="...", sampling_steps=100, etc.
+#
+# This is the default Hydra config for `main.py` (see @hydra.main config_name).
+#   python main.py
+#   python main.py prompt="Ocean waves" sampling_steps=100
+
+defaults:
+  - model/want2v_t2v_1.3b
+  - _self_
+
+# --- Generation parameters (all keys consumed by main.py) ---
+prompt: "A cat sitting on a windowsill watching birds fly by"
+size: "832*480"
+frame_num: 81
+sampling_steps: 50
+# int: reproducible; -1 or string random/auto: torch.seed() each run (see main._materialize_seed)
+seed: -1
+guide_scale: 5.0
+neg_prompt: ""
+offload_model: false
+
+# --- Output ---
+output_dir: output
+fps: 16

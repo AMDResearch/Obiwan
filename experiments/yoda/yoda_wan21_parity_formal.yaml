@@ -1,0 +1,39 @@
+# W21-parity-formal: strict latent-parity gate for Wan2.1 yoda vs kenobi.
+#
+# Replaces the prior `yoda_wan21_parity_smoke.yaml` (which was a
+# functional smoke: "exit 0 + MP4 written"). Phase A's float-sigma fix
+# (see docs/design/float_sigma_parity.md) makes
+# the originally-targeted tight 1e-4 latent atol achievable on Wan2.1.
+#
+# Drives both `YodaT2V.generate(output_latents=True)` and
+# `kenobi.models.wan21.want2v.WANT2V.generate(output_latents=True)`
+# from the same Hydra config, then compares pre-decode latents.
+#
+# Pass criteria:
+#   - SLURM job exit 0
+#   - runs/<run_id>/output/parity_diff.json present with
+#     `allclose_at_atol == true` at the gate's atol (1.0e-4 by default)
+#
+# Wall-clock: ~2-3 minutes on MI300X (two sequential 30-90 second
+# yoda + kenobi passes at 17 frames / 10 steps / 480x272).
+#
+# Usage:
+#   hyperdrive run experiments/yoda/yoda_wan21_parity_formal.yaml
+#   hyperdrive run experiments/yoda/yoda_wan21_parity_formal.yaml --dry-run
+
+experiment:
+  name: "yoda-wan21-parity-formal"
+  description: "W21-parity-formal: strict latent-parity gate (YodaT2V vs kenobi WANT2V; atol=1e-4)"
+  tags: [validation, yoda, wan21, t2v, diffusion-forcing, parity, mi300x]
+
+task:
+  script: "yoda/scripts/parity_smoke_wan21.py"
+  config_name: "wan21/inference_parity"
+  # No overrides: inference_parity_wan21.yaml locks down all gate-relevant
+  # settings (sampling_steps=10, total_frames=17, seed=42, stagger=0.0,
+  # text_cfg_scale=5.0, history_cfg_scale=0.0, sample_solver=unipc,
+  # flow_shift=5.0, T5 pinned to CPU).
+
+resources:
+  partition: "mi300x"
+  time_limit: "0:30:00"

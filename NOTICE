@@ -1,0 +1,127 @@
+Obiwan
+Copyright 2026 Advanced Micro Devices, Inc.
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+It includes software developed by third parties, attributed below. Full license
+texts for components not covered by Apache-2.0 are in the LICENSES/ directory.
+
+===============================================================================
+Alibaba WAN Team - WAN2.1 and WAN2.2 (Apache License 2.0)
+https://github.com/Wan-Video/Wan2.1
+===============================================================================
+
+Copyright 2024-2025 The Alibaba Wan Team Authors. All rights reserved.
+
+The model implementations in this repository are checkpoint-compatible
+reimplementations and refactorings of the reference WAN2.1 and WAN2.2 releases.
+Derived files include:
+
+  holocron/holocron/base_vae.py
+  holocron/holocron/modules/vae/attention.py
+  holocron/holocron/modules/vae/causal_conv.py
+  holocron/holocron/modules/vae/down_up_residual.py
+  holocron/holocron/modules/vae/encoder_decoder.py
+  holocron/holocron/modules/vae/normalization.py
+  holocron/holocron/modules/vae/patchify.py
+  holocron/holocron/modules/vae/resampling.py
+  holocron/holocron/modules/vae/residual.py
+  holocron/holocron/modules/positional/rope.py
+  holocron/holocron/modules/attention/base_attention.py
+  holocron/holocron/modules/attention/flash_attention.py
+  holocron/holocron/modules/attention/sdpa_attention.py
+  holocron/holocron/modules/attention/vanilla_attention.py
+  holocron/holocron/modules/transformer/dit_attention.py
+  holocron/holocron/modules/transformer/dit_block.py
+  holocron/holocron/modules/transformer/feedforward.py
+  holocron/holocron/modules/transformer/layer_norm.py
+  holocron/holocron/modules/transformer/modulation.py
+  holocron/holocron/modules/transformer/qk_norm.py
+  holocron/holocron/modules/transformer/transformer_block.py
+  holocron/holocron/modules/transformer/wan22/attention.py
+  holocron/holocron/modules/transformer/wan22/block.py
+  holocron/holocron/solvers/fm_solvers.py
+  holocron/holocron/solvers/fm_solvers_unipc.py
+  holocron/holocron/solvers/fm_solvers_unipc_vectorized.py
+  kenobi/models/wan21/dit/backbones/wan_dit_backbone.py
+  kenobi/models/wan21/dit/model.py
+  kenobi/models/wan21/vae/backbones/wan_vae_backbone.py
+  kenobi/models/wan21/vae/model.py
+  kenobi/models/wan21/t5/t5.py
+  kenobi/models/wan21/t5/tokenizers.py
+  kenobi/models/wan21/want2v.py
+  kenobi/models/wan21/wani2v.py
+  kenobi/models/wan21/i2v_utils.py
+  kenobi/models/wan22/ti2v.py
+  kenobi/models/wan22/utils.py
+  kenobi/models/wan22/dit/backbone.py
+  kenobi/models/wan22/dit/model.py
+  kenobi/models/wan22/vae/backbone.py
+  kenobi/models/wan22/vae/model.py
+
+===============================================================================
+Hugging Face - diffusers (Apache License 2.0)
+https://github.com/huggingface/diffusers
+===============================================================================
+
+The flow-matching solvers are adapted from the diffusers schedulers
+scheduling_dpmsolver_multistep.py and scheduling_unipc_multistep.py:
+
+  holocron/holocron/solvers/fm_solvers.py
+  holocron/holocron/solvers/fm_solvers_unipc.py
+  holocron/holocron/solvers/fm_solvers_unipc_vectorized.py
+
+===============================================================================
+CompVis / Stability AI - latent-diffusion (MIT License)
+https://github.com/CompVis/latent-diffusion
+===============================================================================
+
+The diagonal Gaussian latent distribution is derived from the latent-diffusion
+implementation, by way of diffusers:
+
+  holocron/holocron/distribution.py
+
+===============================================================================
+OpenCLIP and OpenAI CLIP (MIT License)
+https://github.com/mlfoundations/open_clip
+https://github.com/openai/CLIP
+===============================================================================
+
+The WAN2.1 image-to-video vision encoder loads WAN checkpoint tensors into an
+OpenCLIP ViT-H/14 visual tower and reimplements its token-level forward pass:
+
+  kenobi/models/wan21/clip/wan_clip_vision.py
+
+===============================================================================
+Research template and diffusion-forcing-transformer (MIT License)
+https://github.com/buoyancy99/research-template
+https://github.com/kwsong0113/diffusion-forcing-transformer
+===============================================================================
+
+Copyright (c) 2025 Kiwhan Song, Boyuan Chen
+
+See LICENSES/MIT-research-template.txt for the full text and the attribution
+sentence that license requires. Derived files:
+
+  kenobi/utils/distributed_utils.py
+  holocron/holocron/diffusion_forcing/additive_cfg.py
+  holocron/holocron/diffusion_forcing/history_renoiser.py
+  holocron/holocron/diffusion_forcing/scheduling.py
+
+===============================================================================
+Components used but not distributed with this repository
+===============================================================================
+
+Model weights are downloaded at run time and are governed by their own
+licenses. They are not part of this distribution:
+
+  Wan-AI/Wan2.1-T2V-1.3B, Wan-AI/Wan2.1-T2V-14B,
+  Wan-AI/Wan2.1-I2V-14B-720P, Wan-AI/Wan2.2-TI2V-5B   (Alibaba WAN Team)
+  google/umt5-xxl                                      (Google, Apache-2.0)
+
+The ROCm fork of flash-attention is built from source by setenv.sh and is
+licensed BSD-3-Clause by its authors:
+
+  https://github.com/ROCm/flash-attention
+
+Datasets referenced by the fine-tuning recipes, including RealEstate10K
+derivatives, are subject to their own terms and are not redistributed here.

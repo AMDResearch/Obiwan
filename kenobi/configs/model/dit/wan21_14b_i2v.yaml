@@ -1,0 +1,22 @@
+# WAN2.1 14B I2V DiT (36-channel input, dual-KV cross-attention)
+# Weights: same sharded layout as T2V when using HF native Wan I2V tree
+
+defaults:
+  - wan21_14b
+  - _self_
+
+model_id: "Wan-AI/Wan2.1-I2V-14B-720P"
+checkpoint_dir: "models/wan21/Wan2.1-I2V-14B-720P"
+
+i2v: true
+in_channels: 36
+out_channels: 16
+
+# Raw CLIP token width before backbone img_emb; DiT dim stays 5120
+image_dim: 1280
+image_seq_len: 257
+# Wan: k_img / v_img input width (tokens after img_emb; equals dim)
+added_kv_proj_dim: 5120
+
+# Require exact key match with Wan Hub sharded ``diffusion_pytorch_model*.safetensors`` (default true)
+strict_checkpoint: true

@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Model weights are never downloaded in CI. Any test needing a checkpoint must
+# skip when it is absent; see CONTRIBUTING.md.
+env:
+  HF_HUB_OFFLINE: "1"
+  HF_DATASETS_OFFLINE: "1"
+  TRANSFORMERS_OFFLINE: "1"
+
+jobs:
+  test:
+    name: CPU test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install CPU PyTorch and dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+          pip install -e holocron -e . -e yoda -e hyperdrive
+
+      - name: Run tests
+        run: pytest tests/ kenobi/tests/ hyperdrive/tests/ -m "not integration" -q
+
+      - name: Assert no checkpoints were downloaded
+        run: |
+          if [ -d models ] && [ -n "$(ls -A models 2>/dev/null)" ]; then
+            echo "::error::A test downloaded model weights. Guard it with a skipif on the checkpoint path."
+            ls -R models
+            exit 1
+          fi
+          echo "no model weights were fetched"
+
+  hygiene:
+    name: No environment-specific data
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check for local paths, IPs, keys, and credentials
+        run: python scripts/check_local_config.py
+
+  docs:
+    name: Documentation links
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check relative markdown links resolve
+        run: |
+          python - <<'PY'
+          import re, sys, urllib.parse
+          from pathlib import Path
+
+          skip = {"venv", "models", "runs", "node_modules", ".git"}
+          broken = 0
+          checked = 0
+          for md in Path(".").rglob("*.md"):
+              if set(md.parts) & skip:
+                  continue
+              for m in re.finditer(r'\[([^\]]*)\]\(([^)#][^)]*?)\)', md.read_text(encoding="utf-8")):
+                  target = m.group(2).split('#')[0].strip()
+                  if not target or target.startswith(("http://", "https://", "mailto:")):
+                      continue
+                  # Skip code-ish false positives such as [a, b](x, y).
+                  if "," in target or " " in target.strip() and "%20" not in target:
+                      continue
+                  checked += 1
+                  if not (md.parent / urllib.parse.unquote(target)).resolve().exists():
+                      print(f"broken link: {md}: {target}")
+                      broken += 1
+          print(f"checked {checked} relative links, {broken} broken")
+          sys.exit(1 if broken else 0)
+          PY

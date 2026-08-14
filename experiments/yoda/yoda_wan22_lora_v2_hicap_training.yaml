@@ -1,0 +1,48 @@
+# v2 LoRA HIGH-CAPACITY training (Yoda Wan2.2 TI2V-5B DF, HG-aware).
+#
+# Expanded-scope follow-up to the r=16 attention-only proof/production runs,
+# targeting lower validation loss and a stable streamed clip. Changes vs
+# production:
+#   - Capacity: r=64 + FFN (training.lora.r=64, include_ffn=true) -- several x
+#     more trainable params than r=16 attn-only (the main lever, since clean
+#     val barely moved at r=16).
+#   - Schedule: 12 epochs, lr=1e-4 with a 1-epoch linear warmup then cosine
+#     (warmup stabilises the higher LR at the larger adapter).
+#   - 24h limit (full-split epochs are ~85 min at r=64+FFN); the per-epoch LoRA
+#     save keeps it resilient to any wall-clock interruption.
+#
+# Resolution stays 256px (dataset-native). Success is gated on STREAMING
+# stability (yoda_wan22_streaming + boundary handoff L2 + a visually stable
+# multi-window clip), with the loss curve as a secondary signal.
+#
+# Usage:
+#   hyperdrive run experiments/yoda/yoda_wan22_lora_v2_hicap_training.yaml
+
+experiment:
+  name: "yoda-wan22-lora-v2-hicap"
+  description: "v2 hi-capacity: Wan2.2 5B LoRA r=64 + FFN, 12 epochs, lr=1e-4 warmup+cosine, full split"
+  tags: [training, yoda, wan22, ti2v, diffusion-forcing, lora, v2, hicap, mi300x]
+
+task:
+  script: "yoda/scripts/train_yoda_wan22.py"
+  config_name: "wan22/train_v2"
+  overrides:
+    # Capacity (the main lever for validation loss).
+    - "training.lora.r=64"
+    - "training.lora.alpha=128"          # 2 x r
+    - "training.lora.include_ffn=true"
+    # Longer schedule + warmup.
+    - "trainer.max_epochs=12"
+    - "training.max_epochs=12"
+    - "training.lr=1.0e-4"
+    - "training.warmup_epochs=1"
+    # Cheaper, stable validation; LoRA adapter is the deliverable.
+    - "trainer.limit_val_batches=50"
+    - "training.checkpoint.save_top_k=0"
+    - "training.checkpoint.save_last=false"
+    - "run_proof_validation=true"
+
+resources:
+  partition: "mi300x"
+  time_limit: "24:00:00"
+  cpus_per_task: 112

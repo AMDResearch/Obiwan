@@ -1,0 +1,232 @@
+# Staged validation gates for a diffusion-forcing pipeline (G0 - G4).
+#
+# Copy this file into your repo's `experiments/` (or equivalent cluster
+# job spec directory) and customize the four `EDIT-ME` blocks per stage:
+#
+#   1. `script:`            -- path to the entry-point script.
+#   2. `config:`            -- Hydra config name passed to the script.
+#   3. `overrides:`         -- per-gate parameter values
+#                              (frame_num, stagger, scales, ...).
+#   4. `slurm:` resources   -- partition, gpus_per_node, time_limit, ...
+#
+# Each stage corresponds to a checkpoint in the validation skill's
+# "Staged validation gates (G0 - G4)" section. Run G0 first and only
+# advance to the next gate once the previous one is green.
+#
+# The exact YAML keys below mirror Obiwan's `hyperdrive run
+# <experiment.yaml>` schema; if your cluster runner uses different
+# field names (e.g. `sbatch:` vs `slurm:`), rename them consistently.
+#
+# Reference implementation:
+#   experiments/yoda_wan22_parity_smoke.yaml
+#   experiments/yoda_wan22_single_window_ar.yaml
+#   experiments/yoda_wan22_streaming.yaml
+# in obiwan (Wan2.2).
+
+# ---------------------------------------------------------------------------
+# Shared metadata (override at submit time with `hyperdrive run ... -o ...`)
+# ---------------------------------------------------------------------------
+
+defaults:
+  cluster: my_cluster         # EDIT-ME: cluster profile name
+  partition: my_partition     # EDIT-ME: SLURM partition
+  account: null
+  python: python              # or `python3.12`, etc.
+  workdir: ${OBIWAN_ROOT}     # EDIT-ME: repo root on the cluster
+
+# ---------------------------------------------------------------------------
+# G0 -- parity smoke. Confirm the unified pipeline reproduces the
+# reference baseline within `atol` when no DF features are active.
+# Expected runtime: 10 - 20 min on 1 GPU.
+# Pass criterion: parity_diff.json -> allclose_at_atol == true.
+# ---------------------------------------------------------------------------
+
+g0_parity:
+  name: yourmodel-parity-smoke
+  description: |
+    Parity smoke vs reference baseline. text-CFG only (history_cfg_scale=0),
+    full-sequence schedule (stagger=0), short clip, scalar UniPC.
+  script: your_repo/scripts/parity_smoke.py             # EDIT-ME 1
+  config: inference_parity_yourmodel                     # EDIT-ME 2
+  overrides:                                             # EDIT-ME 3
+    inference.prompt: "a quiet ocean wave at sunset"
+    inference.image_path: data/parity/wave_001.png
+    inference.frame_num: 33
+    inference.sampling_steps: 25
+    inference.flow_shift: 6.0
+    inference.sample_solver: unipc
+    inference.stagger: 0.0
+    inference.text_cfg_scale: 5.0
+    inference.history_cfg_scale: 0.0
+    inference.history_renoising_mode: vanilla
+    inference.seed: 42
+    parity.atol: 5.0e-2
+    parity.rtol: 1.0e-3
+  slurm:                                                 # EDIT-ME 4
+    gpus_per_node: 1
+    cpus_per_task: 16
+    mem: 96G
+    time_limit: "00:30:00"
+
+# ---------------------------------------------------------------------------
+# G1 -- single-window autoregressive smoke. With `stagger >= 1`, a single
+# window must already exhibit the staircase schedule (pyramid). No
+# history axis yet -- history_cfg_scale = 0.
+# Pass criterion: outputs decode to plausible video, no NaNs, smoke
+# logs show monotone descending sigmas per frame.
+# ---------------------------------------------------------------------------
+
+g1_single_window_ar:
+  name: yourmodel-single-window-ar
+  description: |
+    Single-window pyramid smoke. Confirms the stagger schedule wires
+    through the unified denoise loop without history conditioning.
+  script: your_repo/scripts/generate_yourmodel.py        # EDIT-ME 1
+  config: inference_yourmodel                            # EDIT-ME 2
+  overrides:                                             # EDIT-ME 3
+    inference.prompt: "a quiet ocean wave at sunset"
+    inference.image_path: data/parity/wave_001.png
+    inference.frame_num: 49
+    inference.sampling_steps: 25
+    inference.flow_shift: 6.0
+    inference.sample_solver: unipc
+    inference.stagger: 10.0
+    inference.text_cfg_scale: 5.0
+    inference.history_cfg_scale: 0.0
+    inference.history_renoising_mode: vanilla
+    inference.context_frames: 0
+    inference.seed: 42
+  slurm:                                                 # EDIT-ME 4
+    gpus_per_node: 1
+    cpus_per_task: 16
+    mem: 96G
+    time_limit: "00:45:00"
+
+# ---------------------------------------------------------------------------
+# G2 -- streaming. Multi-window sliding inference with KV/context
+# carryover. Confirms boundary frames do not flicker and the second
+# window picks up the carry from the first.
+# Pass criterion: boundary_frames_check.json -> max frame-pair diff
+# under the configured threshold; video plays smoothly.
+# ---------------------------------------------------------------------------
+
+g2_streaming:
+  name: yourmodel-streaming
+  description: |
+    Streaming / sliding-window smoke. Same settings as G1 but with a
+    longer clip (frame_num large enough to span >= 2 windows) and
+    explicit context_frames > 0.
+  script: your_repo/scripts/generate_yourmodel.py        # EDIT-ME 1
+  config: inference_yourmodel_streaming                  # EDIT-ME 2
+  overrides:                                             # EDIT-ME 3
+    inference.prompt: "a quiet ocean wave at sunset"
+    inference.image_path: data/parity/wave_001.png
+    inference.frame_num: 121
+    inference.sampling_steps: 25
+    inference.flow_shift: 6.0
+    inference.sample_solver: unipc
+    inference.stagger: 10.0
+    inference.text_cfg_scale: 5.0
+    inference.history_cfg_scale: 0.0
+    inference.history_renoising_mode: vanilla
+    inference.context_frames: 9
+    inference.seed: 42
+  slurm:                                                 # EDIT-ME 4
+    gpus_per_node: 1
+    cpus_per_task: 16
+    mem: 128G
+    time_limit: "01:30:00"
+
+# ---------------------------------------------------------------------------
+# G3 -- history-axis CFG sweep. Turn `history_cfg_scale` on (sweep
+# 0 -> 1 -> 2 -> 4) once you have a DF-aware (v2) checkpoint. Without a
+# v2 checkpoint history_cfg_scale > 0 will reliably DEGRADE outputs --
+# do not gate the base model on this stage. See validation skill,
+# "G3 -- history-axis CFG sweep".
+# Pass criterion: subjective + LPIPS/FVD improvements vs G2 for at
+# least one history_cfg_scale > 0 setting.
+# ---------------------------------------------------------------------------
+
+g3_history_cfg_sweep:
+  name: yourmodel-history-cfg-sweep
+  description: |
+    History-axis CFG sweep. Requires a v2 (HG-aware) LoRA / checkpoint;
+    skip until training has shipped one.
+  script: your_repo/scripts/generate_yourmodel.py        # EDIT-ME 1
+  config: inference_yourmodel_streaming                  # EDIT-ME 2
+  overrides:                                             # EDIT-ME 3
+    inference.prompt: "a quiet ocean wave at sunset"
+    inference.image_path: data/parity/wave_001.png
+    inference.frame_num: 121
+    inference.sampling_steps: 25
+    inference.flow_shift: 6.0
+    inference.sample_solver: unipc
+    inference.stagger: 10.0
+    inference.text_cfg_scale: 5.0
+    # Hyperdrive -m / `multirun` over this list.
+    inference.history_cfg_scale: [0.0, 1.0, 2.0, 4.0]
+    inference.history_renoising_mode: vanilla
+    inference.context_frames: 9
+    inference.checkpoint: ${V2_LORA_CHECKPOINT}          # EDIT-ME
+    inference.seed: 42
+  slurm:                                                 # EDIT-ME 4
+    gpus_per_node: 1
+    cpus_per_task: 16
+    mem: 128G
+    time_limit: "06:00:00"
+    array_size: 4
+
+# ---------------------------------------------------------------------------
+# G4 -- long-form / multi-prompt qualitative bank. Final acceptance:
+# the unified pipeline reproduces the look of the reference baseline
+# at stagger=0 and improves temporal coherence at stagger>0 with the
+# v2 checkpoint.
+# Pass criterion: side-by-side human review, no regressions on the
+# fixed prompt bank.
+# ---------------------------------------------------------------------------
+
+g4_long_form:
+  name: yourmodel-long-form-bank
+  description: |
+    Multi-prompt long-form qualitative bank. Run on the fixed
+    evaluation prompt set; collect MP4s and FVD / LPIPS / VBench
+    metrics. This is the final acceptance gate.
+  script: your_repo/scripts/generate_yourmodel.py        # EDIT-ME 1
+  config: inference_yourmodel_streaming                  # EDIT-ME 2
+  overrides:                                             # EDIT-ME 3
+    inference.prompt_bank: configs/eval/prompt_bank_v1.yaml
+    inference.frame_num: 241
+    inference.sampling_steps: 50
+    inference.flow_shift: 6.0
+    inference.sample_solver: unipc
+    inference.stagger: 10.0
+    inference.text_cfg_scale: 5.0
+    inference.history_cfg_scale: 2.0
+    inference.history_renoising_mode: vanilla
+    inference.context_frames: 9
+    inference.checkpoint: ${V2_LORA_CHECKPOINT}          # EDIT-ME
+    inference.seed_bank: [42, 137, 2024]
+  slurm:                                                 # EDIT-ME 4
+    gpus_per_node: 1
+    cpus_per_task: 16
+    mem: 128G
+    time_limit: "12:00:00"
+    array_size: 12
+
+# ---------------------------------------------------------------------------
+# Notes on running these gates
+# ---------------------------------------------------------------------------
+#
+# - Run sequentially: G0 -> G1 -> G2 -> G3 -> G4. Do not advance past
+#   a failing gate; if G0 fails, the rest will not be diagnostic.
+# - Hyperdrive submission examples (Obiwan):
+#       hyperdrive run experiments/g0_parity.yaml
+#       hyperdrive run experiments/g3_history_cfg_sweep.yaml -m
+# - Per-gate artifacts (parity_diff.json, boundary_frames_check.json,
+#   mp4s, figures/) should land under
+#       runs/<timestamp>_<name>_<hash>/output/
+#   and be summarized in runs/<run_id>/EXPERIMENT_REPORT.md via the
+#   `experiment-report` skill.
+# - Override seeds / prompts at submit time without editing this file:
+#       hyperdrive run experiments/g1_single_window_ar.yaml \
+#           -o inference.seed=137 -o inference.frame_num=33

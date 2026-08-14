@@ -1,0 +1,23 @@
+---
+description: Index of task-specific agent skills; read the matching skill before working in its area
+alwaysApply: false
+---
+
+Skills are stored tool-neutrally under [.agents/skills/](../../.agents/skills/)
+so any agent can consume them. This rule is an index, not a copy.
+
+| Working on | Read |
+|---|---|
+| Any diffusion-forcing change | [.agents/skills/diffusion-forcing-architecture/SKILL.md](../../.agents/skills/diffusion-forcing-architecture/SKILL.md) |
+| A DF inference pipeline for a new model | [.agents/skills/diffusion-forcing-inference/SKILL.md](../../.agents/skills/diffusion-forcing-inference/SKILL.md) |
+| DF fine-tuning or LoRA | [.agents/skills/diffusion-forcing-training/SKILL.md](../../.agents/skills/diffusion-forcing-training/SKILL.md) |
+| Validating a pipeline or debugging collapsed output | [.agents/skills/diffusion-forcing-validation/SKILL.md](../../.agents/skills/diffusion-forcing-validation/SKILL.md) |
+| Submitting a regression gate | [.agents/skills/run-regression-gate/SKILL.md](../../.agents/skills/run-regression-gate/SKILL.md) |
+| Writing up a completed run | [.agents/skills/experiment-report/SKILL.md](../../.agents/skills/experiment-report/SKILL.md) |
+
+Read the architecture skill before the other diffusion-forcing ones; it carries
+the mental model the rest assume.
+
+Design rationale, including approaches already tried and rejected, is in
+[docs/design/](../../docs/design/). Check it before proposing a change to the
+diffusion-forcing or parity code.

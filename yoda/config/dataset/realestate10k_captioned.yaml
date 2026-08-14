@@ -1,0 +1,35 @@
+# Captioned, pre-chunked video dataset (v2 LoRA recipe).
+#
+# Backs yoda.data.realestate10k_captioned.YodaCaptionedDataModule, selected
+# in train_yoda_wan22.py via ``dataset.kind == "realestate10k_captioned"``.
+#
+# BRING YOUR OWN DATA: nothing is downloaded. Point `data_root` at a local
+# directory holding meta-data.jsonl plus the chunked clips it references. The
+# layout, manifest schema, and a build recipe are documented in
+# yoda/docs/CAPTIONED_DATASET_SCHEMA.md. The reference corpus was derived from
+# RealEstate10K-mini; that dataset and its derivatives carry their own licence
+# terms, which are yours to satisfy.
+#
+# Design rationale for the geometry and split choices below (D1-D5) is in
+# docs/design/wan22_v2_lora_decisions.md.
+
+# Selector read by yoda/scripts/train_yoda_wan22.py.
+kind: "realestate10k_captioned"
+
+# Dataset root: the directory containing meta-data.jsonl, the chunk directory,
+# and (optionally) keyframes. Relative paths resolve from the repository root.
+# Override per machine: `dataset.data_root=/path/to/my-captioned-corpus`
+data_root: "data/captioned-clips"
+
+# Clip geometry (D1/D4). 81 frames -> Wan2.2 VAE T_lat = (81-1)/4 + 1 = 21.
+num_frames: 81
+resolution: 256
+
+# I2V conditioning stream: the lightning module hard-replaces latent slot 0
+# with the encoded first frame (D2). Keyframe images are NOT used.
+return_image: true
+
+# Deterministic source-level split (D3): ~10% of source clips to val,
+# md5-hashed so membership is stable across processes/machines.
+val_fraction: 0.1
+split_seed: 42

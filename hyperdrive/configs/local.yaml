@@ -1,0 +1,60 @@
+# Hyperdrive config for direct SLURM submission from the headnode (no SSH).
+# Use when you are already logged into the HPC headnode and share the same
+# filesystem with compute nodes. Run: hyperdrive run <experiment.yaml> -c local
+#
+# Generic template — `base_dir: "."` resolves to the cwd at submit time.
+
+cluster:
+  mode: "local"
+  # hostname not required for local mode
+  base_dir: "."  # Repo root; resolve to cwd or set absolute path on shared FS
+
+# SLURM settings (same as default; override as needed)
+slurm:
+  partition: "gpu"
+  default_nodes: 1
+  default_ntasks: 1
+  default_ntasks_per_node: 1
+  default_cpus_per_task: 1
+  default_gpus_per_node: 1
+  default_time_limit: "24:00:00"
+  default_mem_per_node: null
+  account: null
+  qos: null
+  constraint: null
+
+sync:
+  auto_commit: true
+  commit_message_prefix: "[hyperdrive]"
+  # venv_setup_command / requirements_files are only used for ssh-mode remote
+  # venv rebuilds; in local mode you manage the venv yourself. Defaults shown:
+  venv_setup_command: "make venv"
+  requirements_files:
+    - "requirements.txt"
+  exclude_patterns:
+    - "*.pyc"
+    - "__pycache__"
+    - "venv/"
+    - "output/"
+    - "logs/"
+    - "*.log"
+    - ".git/"
+    - "models/"
+    - "checkpoints/"
+    - "cluster_results/"
+
+results:
+  auto_fetch: true
+  fetch_patterns:
+    - "checkpoints/"
+    - "logs/"
+    - "output/"
+    - "*.log"
+  local_results_dir: "cluster_results"
+  compress_before_transfer: true
+
+monitor:
+  poll_interval: 30
+  log_tail_lines: 50
+  enable_notifications: false
+  max_poll_duration: 86400

@@ -1,0 +1,46 @@
+# v2 LoRA PRODUCTION training (Yoda Wan2.2 TI2V-5B DF, HG-aware augmentation).
+#
+# Full-budget counterpart of yoda_wan22_lora_v2_proof_training.yaml: trains over
+# the entire captioned RealEstate10K-mini train split for the full 8-epoch
+# schedule in wan22/train_v2.yaml (no proof clamp), producing the production v2
+# LoRA adapter under runs/<run_id>/output/lora/.
+#
+# Differences vs the proof run:
+#   - Full train split + 8 epochs (the proof clamps to 400 batches x 4 epochs).
+#   - Capped validation (50 batches) for a stable, cheaper per-epoch estimate.
+#   - save_top_k=0 / save_last=false: the LoRA adapter (saved by
+#     SaveLoraCallback at train_end, ~94 MB) is the deliverable; the full 5B
+#     ModelCheckpoint .ckpt (~32 GB each) is redundant for a frozen-base LoRA
+#     run, so it is skipped.
+#   - 10h time limit (the full run is ~6h incl. the one-time Triton compile).
+#
+# Resolution stays at the dataset-native 256px (decision D1: this is a
+# recipe-validation scale, not a max-quality bar; >256 upscaling is future work).
+#
+# Usage:
+#   hyperdrive run experiments/yoda/yoda_wan22_lora_v2_production.yaml
+
+experiment:
+  name: "yoda-wan22-lora-v2-prod"
+  description: "v2 production: Wan2.2 5B attention-only LoRA, HG-aware augmentation, full split x 8 epochs"
+  tags: [training, yoda, wan22, ti2v, diffusion-forcing, lora, v2, production, mi300x]
+
+task:
+  script: "yoda/scripts/train_yoda_wan22.py"
+  config_name: "wan22/train_v2"
+  overrides:
+    # Full split (~1680 train micro-batches/epoch). Epochs are ~75-80 min each
+    # at 256px on MI300X, so 5 epochs (~7h incl. the one-time compile) fits the
+    # 10h limit with margin; the per-epoch LoRA save keeps it timeout-resilient.
+    - "trainer.max_epochs=5"
+    - "training.max_epochs=5"
+    - "trainer.limit_val_batches=50"
+    # LoRA adapter is the deliverable; skip the huge full-model checkpoints.
+    - "training.checkpoint.save_top_k=0"
+    - "training.checkpoint.save_last=false"
+    - "run_proof_validation=true"
+
+resources:
+  partition: "mi300x"
+  time_limit: "10:00:00"
+  cpus_per_task: 112

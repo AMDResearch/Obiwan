@@ -1,0 +1,49 @@
+# @package _global_
+# Main Yoda Training Configuration
+#
+# This is the top-level config that composes all components.
+# Use Hydra to override any settings from command line.
+#
+# Example usage:
+#   python yoda/scripts/train_yoda.py
+#   python yoda/scripts/train_yoda.py training.max_epochs=20
+#   python yoda/scripts/train_yoda.py model.timesteps=500
+
+defaults:
+  - /model: yoda_1.3b
+  - /training: finetune_dfot
+  - /loss: dfot_loss
+  - /dataset: realestate10k_mini
+  - _self_
+
+# Trainer settings (PyTorch Lightning)
+trainer:
+  accelerator: "gpu"
+  devices: 1  # Number of GPUs
+  strategy: "auto"  # or "ddp" for multi-GPU
+  precision: "bf16"
+  max_epochs: ${training.max_epochs}
+  gradient_clip_val: ${training.gradient_clip_val}
+  accumulate_grad_batches: ${training.gradient_accumulation_steps}
+  val_check_interval: ${training.val_check_interval}
+  log_every_n_steps: ${training.log_every_n_steps}
+  enable_checkpointing: true
+  enable_progress_bar: true
+  enable_model_summary: true
+  deterministic: false
+  # Debugging/testing parameters (set to null for normal training)
+  limit_train_batches: null  # Set to int (e.g., 2) to limit training batches for debugging
+  limit_val_batches: null  # Set to int (e.g., 2) to limit validation batches for debugging
+  limit_test_batches: null  # Set to int (e.g., 2) to limit test batches for debugging
+  fast_dev_run: false  # Set to true or int to run quick sanity check
+
+# Paths
+output_dir: "outputs/${now:%Y-%m-%d}/${now:%H-%M-%S}"
+checkpoint_dir: "${output_dir}/checkpoints"
+log_dir: "${output_dir}/logs"
+
+# Random seed
+seed: ${training.seed}
+
+# Proof-run validation: when true, write epoch metrics to JSON and check loss decreased (exit 1 if not)
+run_proof_validation: false

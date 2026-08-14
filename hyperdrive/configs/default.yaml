@@ -1,0 +1,70 @@
+# Default Hyperdrive Cluster Configuration
+# Copy this file and customize for your cluster
+
+# Cluster connection settings
+# mode: "ssh" = connect via SSH to hostname (default). mode: "local" = run on headnode, no SSH.
+cluster:
+  mode: "ssh"  # "ssh" (default) or "local" for direct SLURM from headnode
+  hostname: "cluster.example.edu"  # REQUIRED when mode=ssh; ignored when mode=local
+  username: "${USER}"  # Uses current user, or set explicitly
+  port: 22
+  key_file: null  # Optional: path to SSH key file (e.g., "~/.ssh/id_rsa")
+  password: null  # Optional: SSH password (not recommended, use keys instead)
+  base_dir: "~/your-project"  # Path to your project repo (on cluster for ssh; on shared FS for local)
+  remote_branch: "dev"  # Git branch to sync (used when mode=ssh)
+
+# SLURM settings
+slurm:
+  partition: "gpu"  # SLURM partition name
+  default_nodes: 1
+  default_ntasks: 1
+  default_ntasks_per_node: 1
+  default_cpus_per_task: 1
+  default_gpus_per_node: 1  # GPUs per node (set to null for CPU-only jobs)
+  default_time_limit: "24:00:00"  # Format: HH:MM:SS or D-HH:MM:SS
+  default_mem_per_node: null  # Optional: Memory per node (e.g., "64GB")
+  account: null  # Optional: SLURM account for billing
+  qos: null  # Optional: Quality of service
+  constraint: null  # Optional: Node constraints (e.g., "highspeed")
+
+# Code synchronization settings
+sync:
+  auto_commit: true  # Automatically commit changes before submission
+  auto_update_venv: true  # Rebuild the cluster venv when requirements change (ssh mode)
+  commit_message_prefix: "[hyperdrive]"  # Prefix for auto-commit messages
+  # Command run on the cluster to (re)build the virtual environment.
+  venv_setup_command: "make venv"
+  # Dependency manifests (relative to repo root) hashed to detect when the venv
+  # must be rebuilt. Add more entries for multi-package monorepos, e.g.
+  #   - "subpkg/requirements.txt"
+  requirements_files:
+    - "requirements.txt"
+  exclude_patterns:
+    - "*.pyc"
+    - "__pycache__"
+    - "venv/"
+    - "output/"
+    - "logs/"
+    - "*.log"
+    - ".git/"
+    - "models/"
+    - "checkpoints/"
+    - "cluster_results/"
+
+# Results fetching settings
+results:
+  auto_fetch: true  # Automatically fetch results after job completion
+  fetch_patterns:  # Patterns to fetch from cluster
+    - "checkpoints/"
+    - "logs/"
+    - "output/"
+    - "*.log"
+  local_results_dir: "cluster_results"  # Local directory for results
+  compress_before_transfer: true  # Compress before download (faster for many files)
+
+# Job monitoring settings
+monitor:
+  poll_interval: 30  # Status poll interval in seconds
+  log_tail_lines: 50  # Number of log lines to display
+  enable_notifications: false  # Enable desktop notifications (requires additional setup)
+  max_poll_duration: 86400  # Maximum monitoring duration (24 hours)

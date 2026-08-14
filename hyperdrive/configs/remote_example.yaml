@@ -1,0 +1,12 @@
+# Combo: example machine profile + example project overlay, submitted over SSH.
+#   hyperdrive run experiments/<exp>.yaml -c remote_example
+#
+# Machine facts: clusters/example_slurm_gpu.yaml
+# Project facts: projects/example_project.yaml
+#
+# This is a working template. Copy it to remote_<machine>.yaml alongside your
+# own machine profile and project overlay.
+extends: [clusters/example_slurm_gpu, projects/example_project]
+
+cluster:
+  mode: "ssh"

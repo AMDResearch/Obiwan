@@ -1,0 +1,27 @@
+# Kenobi WAN2.1 T2V-14B text-to-video generation
+#
+# Usage:
+#   hyperdrive run experiments/kenobi/kenobi_wan21_t2v_14b.yaml
+#   hyperdrive run experiments/kenobi/kenobi_wan21_t2v_14b.yaml -o 'prompt="Ocean waves at sunset"'
+#   hyperdrive run experiments/kenobi/kenobi_wan21_t2v_14b.yaml --dry-run
+
+experiment:
+  name: "kenobi-wan21-t2v-14b"
+  description: "WAN2.1 T2V-14B inference on mi300x (single GPU, offload)"
+  tags: [inference, kenobi, wan21, t2v, 14b, mi300x]
+
+task:
+  script: "main.py"
+  config_name: "config_t2v_14b"          # kenobi/configs/config_t2v_14b.yaml
+  # task.overrides: illustrative knobs you can pin or vary per run. Most mirror
+  # the Hydra root config defaults intentionally, to surface what's tunable;
+  # CLI ``-o`` flags override these (Hydra last-wins).
+  overrides:
+    - "sampling_steps=50"
+    - "frame_num=81"
+    - "seed=-1"
+    - "offload_model=true"
+
+resources:
+  partition: "mi300x"
+  time_limit: "4:00:00"

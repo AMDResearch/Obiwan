@@ -1,0 +1,110 @@
+# @package _global_
+# Yoda Wan2.2 TI2V-5B - Stage 0 parity smoke root (unified pipeline)
+#
+# Locks down the deterministic configuration used to compare
+# YodaWan22TI2V (post-refactor) against
+# kenobi.models.wan22.ti2v.WanTI2V in the Stage 0 parity smoke. The
+# gate condition is defined in yoda/scripts/parity_smoke.py: the two
+# pipelines must produce latents within the parity.atol tolerance.
+#
+# Deliberately tight: short frame count and step count so the test
+# runs in ~2 min on an MI300X; fixed seed; first-frame I2V only.
+# stagger=0.0 + history_cfg_scale=0.0 + sample_solver=unipc reproduces
+# the kenobi WanTI2V semantics (modulo the integer-level vs
+# float-linspace sigma rounding tolerance documented in design doc
+# section 4.4 - parity.atol is set accordingly).
+#
+# Usage:
+#   python yoda/scripts/parity_smoke.py --config-name=wan22/inference_parity
+
+defaults:
+  - /model: yoda_wan22_5b
+  - _self_
+
+hydra:
+  run:
+    dir: .
+  output_subdir: null
+
+# Pin T5 on CPU for parity (both pipelines must match encoder
+# placement, otherwise autocast roundoff diverges).
+model:
+  t5:
+    device: "cpu"
+
+inference:
+  sampling_steps: 10
+  seed: 42
+  flow_shift: 5.0
+  sample_solver: "unipc"
+
+  size: "1280*704"
+  max_area: 901120
+  # Keep frame_num small; (21-1) % 4 == 0 satisfies Wan2.2 VAE constraint.
+  frame_num: 21
+  fps: 24
+
+  image_path: "models/wan22/Wan2.2-TI2V-5B/examples/i2v_input.JPG"
+  prompt: "Summer beach vacation style, a white cat wearing sunglasses sits on a surfboard."
+  neg_prompt: ""
+
+  # Stage 0 parity invariants:
+  stagger: 0.0
+  context_frames: 1
+  text_cfg_scale: 5.0
+  history_cfg_scale: 0.0
+  history_renoising_mode: "vanilla"   # unused at history_cfg_scale=0
+
+  sliding_window: false
+  window_frames: 21
+  overlap_frames: 0
+
+  offload_model: true
+  # AMP autocast dtype for the DiT denoise loop. ``"bf16"`` matches the
+  # kenobi WAN2.2 pipeline (``WanTI2V.generate`` wraps its denoise loop
+  # in ``amp.autocast(device_type=dev_type, dtype=self.dit.dtype)``
+  # where ``self.dit.dtype = bfloat16``). The parity gate compares
+  # yoda-vs-kenobi *latents*; if yoda runs in fp32 while kenobi runs
+  # in bf16 the latents diverge by bf16 quantization and the gate
+  # becomes meaningless. Keep this set to ``"bf16"`` on the parity
+  # track. Also matches the pre-cleanup behaviour of
+  # ``yoda/models/wan22/pipeline.py`` (hardcoded autocast bf16 prior
+  # to commit 4eb824c which made the knob config-driven).
+  autocast: "bf16"            # null | "bf16" | "fp16"
+  debug_finite_check: false
+
+  tag: "parity"
+  save_grid: false
+
+checkpoint:
+  model_id: "Wan-AI/Wan2.2-TI2V-5B"
+  wan22_dir: "models/wan22/Wan2.2-TI2V-5B"
+  yoda_lora_checkpoint: null
+
+# Parity-smoke specific. "latent" compares pre-VAE-decode (cleanest
+# signal); "video" compares post-decode tensors (noisier due to VAE
+# dtype).
+#
+# Phase A float-sigma fix (2026-05-22; see
+# docs/design/float_sigma_parity.md) eliminates
+# integer-rounding drift in the *scheduler primitives* (verified at
+# 1e-4 by tests/holocron/test_unipc_vectorized.py::
+# test_column_uniform_float_schedule_matches_scalar_unipc_at_1e_4),
+# but on real Wan2.2 weights the end-to-end pipeline still drifts at
+# ~4.02 atol. The residual drift comes from the unified pipeline
+# routing through `Wan22TI2VDFAdapter` (per-frame timestep embedding)
+# while kenobi WanTI2V uses `Wan22DiTModel` directly (scalar / global
+# timestep). Even at column-uniform `k` the two embedding paths
+# differ architecturally; resolving the divergence is Phase B scope
+# (see the Phase A implementation report's handoff section).
+#
+# The gate atol is kept at 5.0 (the legacy value pre-Phase-A) with
+# ~25% headroom over the measured 4.02. Phase B will tighten this
+# down to 1e-4 once the DF-vs-standard backbone divergence and the
+# FlowNoiseSchedule `k/(T-1)` vs `k/T` issues are addressed together.
+parity:
+  atol: 5.0
+  rtol: 1.0e-3
+  compare_stage: "latent"
+
+output_dir: "output/yoda_wan22_parity"

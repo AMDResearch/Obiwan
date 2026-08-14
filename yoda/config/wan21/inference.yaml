@@ -1,0 +1,102 @@
+# @package _global_
+# Yoda Wan2.1 T2V Inference Configuration (unified pipeline)
+#
+# Default root for T2V inference on Wan2.1 1.3B via the unified denoise loop
+# (stagger + AdditiveCFG + vector UniPC). Run from repository root:
+#
+#   python yoda/scripts/generate_yoda.py
+#   python yoda/scripts/generate_yoda.py inference.sampling_steps=30
+#   python yoda/scripts/generate_yoda.py inference.prompt="A cat" inference.total_frames=81
+#
+# This config uses the unified (post-refactor) parameter names; the legacy
+# ``scheduling_mode``, ``guide_scale``, ``history_guidance``, and
+# ``history_guidance_scale`` keys are HARD-DEPRECATED and removed. See
+# ``docs/design/diffusion_forcing_unification_audit.md`` for the migration
+# table.
+#
+# Loading flow: always loads base Wan2.1 weights (T5, VAE, DiT) from
+# ``checkpoint.wan21_dir``, then optionally overlays fine-tuned DiT adapter
+# weights from ``checkpoint.yoda_checkpoint`` (a Lightning .ckpt file).
+# Set ``yoda_checkpoint`` to null for base-only Wan2.1 inference.
+
+defaults:
+  - /model: yoda_1.3b
+  - _self_
+
+hydra:
+  run:
+    dir: .
+  output_subdir: null
+
+# ============================================================================
+# Inference Settings
+# ============================================================================
+inference:
+  # --- Generation parameters ---
+  sampling_steps: 50
+  seed: 42
+
+  # --- Video output ---
+  width: 480
+  height: 272
+  total_frames: 49
+  fps: 16
+
+  # --- Diffusion-forcing schedule (unified) ---
+  # stagger in [0.0, 1.0] interpolates between full_sequence (0.0) and
+  # autoregressive pyramid (1.0). Set to 1.0 for the legacy "autoregressive"
+  # behaviour, 0.0 to match the kenobi WANT2V full-sequence semantics.
+  stagger: 1.0
+  context_frames: 2
+
+  # --- CFG (additive multi-axis) ---
+  # eps = eps_uncond
+  #     + text_cfg_scale * (eps_text - eps_uncond)
+  #     + history_cfg_scale * (eps_hist - eps_uncond)
+  # text_cfg_scale=5.0 matches the kenobi WANT2V baseline.
+  # history_cfg_scale=0.0 is the safe default on base Wan2.1; set > 0 only
+  # when a history-aware fine-tuned DiT is loaded.
+  text_cfg_scale: 5.0
+  history_cfg_scale: 0.0
+  history_renoising_mode: "vanilla"
+
+  # --- Streaming / sliding window ---
+  sliding_window: false
+  window_frames: 17
+  overlap_frames: 5
+
+  # --- Prompt ---
+  prompt: "A cat sitting on a windowsill watching birds fly by"
+  neg_prompt: ""
+
+  # --- Output options ---
+  tag: "default"
+  save_grid: false
+
+  # --- Performance ---
+  offload_model: false
+  # ``"bf16"`` matches the kenobi WAN2.1 pipeline default
+  # (``WANT2V._sample_diffusion`` wraps the denoise loop in
+  # ``amp.autocast(device_type="cuda", dtype=torch.bfloat16)``). Set
+  # to ``null`` to disable autocast (full-fp32 debugging).
+  autocast: "bf16"
+
+  # --- Sampler ---
+  # "unipc"  (default) — vectorized FlowUniPCMultistepScheduler; supports any stagger.
+  # "dpm++"  (soft-deprecated) — scalar DPM++; only valid at stagger=0.0.
+  sample_solver: "unipc"
+  flow_shift: 5.0
+  debug_finite_check: false
+
+# ============================================================================
+# Checkpoint Paths
+# ============================================================================
+checkpoint:
+  model_id: "Wan-AI/Wan2.1-T2V-1.3B"
+  wan21_dir: "models/wan21/Wan2.1-T2V-1.3B"
+  yoda_checkpoint: null
+
+# ============================================================================
+# Output
+# ============================================================================
+output_dir: "output/yoda"

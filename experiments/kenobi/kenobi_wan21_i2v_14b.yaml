@@ -1,0 +1,28 @@
+# Kenobi WAN2.1 I2V-14B image-to-video via main.py (config_i2v_14b)
+#
+# Usage:
+#   hyperdrive run experiments/kenobi/kenobi_wan21_i2v_14b.yaml
+#   hyperdrive run experiments/kenobi/kenobi_wan21_i2v_14b.yaml -p mi300x
+#   hyperdrive run experiments/kenobi/kenobi_wan21_i2v_14b.yaml -o offload_model=true -o sampling_steps=20
+#   hyperdrive run experiments/kenobi/kenobi_wan21_i2v_14b.yaml --dry-run
+#
+# Partition defaults to mi300x. Override with -p / --partition if needed.
+# 1280×720 + 81 frames + 50 steps needs large HBM (e.g. MI300X); on ~64 GiB GPUs use -o offload_model=true and/or lower frame_num / sampling_steps.
+
+experiment:
+  name: "kenobi-wan21-i2v-14b"
+  description: "WAN2.1 I2V-14B image-to-video (main.py + config_i2v_14b)"
+  tags: [inference, kenobi, wan21, i2v, "14b"]
+
+task:
+  script: "main.py"
+  config_name: "config_i2v_14b"
+  # task.overrides: illustrative knobs you can pin or vary per run. Most mirror
+  # the Hydra root config defaults intentionally, to surface what's tunable;
+  # CLI ``-o`` flags override these (Hydra last-wins).
+  overrides:
+    - 'image_path="models/wan21/Wan2.1-I2V-14B-720P/examples/i2v_input.png"'
+
+resources:
+  partition: "mi300x"
+  time_limit: "4:00:00"

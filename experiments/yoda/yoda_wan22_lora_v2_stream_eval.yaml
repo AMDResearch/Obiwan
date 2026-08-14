@@ -1,0 +1,56 @@
+# v2 LoRA STREAMING-stability eval (Yoda Wan2.2 TI2V-5B; unified pipeline).
+#
+# Multi-window sliding-window streaming with a trained v2 LoRA, at the
+# dataset-native 256px / 81-frame window (matching the LoRA training
+# distribution; the base yoda_wan22_streaming.yaml renders 1280x704, which is
+# spatially OOD for a 256px-trained adapter). This is the decisive success
+# metric for "stable streamed video": 2+ continuous windows, no collapse, no
+# boundary discontinuity, plus boundary_frames_check.json handoff L2.
+#
+# Prompt/image are baked in here (real-estate domain, matching the LoRA) so
+# the only per-run -o overrides are comma-free (adapter path, history_cfg_scale,
+# tag) - avoids the Hydra "ambiguous list" parse on comma-laden prompt strings.
+#
+# Usage (adapter + HG scale supplied at submit time):
+#   hyperdrive run experiments/yoda/yoda_wan22_lora_v2_stream_eval.yaml \
+#     -o checkpoint.yoda_lora_checkpoint=runs/<train_run>/output/lora \
+#     -o inference.history_cfg_scale=1.0 -o 'inference.tag="v2_stream_hg1"'
+
+experiment:
+  name: "yoda-wan22-lora-v2-stream-eval"
+  description: "v2 streaming eval: 2-window 256px sliding-window with v2 LoRA (handoff L2 + visual stability)"
+  tags: [inference, yoda, wan22, ti2v, diffusion-forcing, lora, v2, streaming, eval, mi300x]
+
+task:
+  script: "yoda/scripts/generate_yoda_wan22.py"
+  config_name: "wan22/inference"
+  overrides:
+    - 'inference.prompt="a cozy, traditional living room with a central dining area, featuring wooden furniture, a patterned rug, and a vintage chandelier with a slow dolly backward, photorealistic, 4k, soft light"'
+    - 'inference.image_path="data/real-estate-10k-mini-captioned/real-estate-10k-mini/frames/000c3ab189999a83_chunk0.jpg"'
+    # stagger=0.0 (full-sequence per window) is the STABLE streaming mode for
+    # this 256px LoRA: stagger=1.0 (autoregressive pyramid) collapses to noise/
+    # black within a window at BOTH 256px and native 704p (verified 2026-06-15,
+    # SLURM 80189 @704 AR -> black). history_cfg_scale=0.0 is cleanest; hg>0
+    # runs without collapse (v2's enablement) but currently adds artifacts and
+    # needs tuning. See the v2 implementation report.
+    - "inference.stagger=0.0"
+    - "inference.context_frames=1"
+    - "inference.text_cfg_scale=5.0"
+    - "inference.history_cfg_scale=0.0"
+    - 'inference.history_renoising_mode="vanilla"'
+    - "inference.sampling_steps=50"
+    - "inference.frame_num=81"
+    - "inference.window_frames=81"
+    - "inference.total_frames=161"
+    - "inference.sliding_window=true"
+    - 'inference.size="256*256"'
+    - "inference.max_area=65536"
+    - "inference.fps=16"
+    - "inference.seed=42"
+    - "inference.flow_shift=5.0"
+    - "inference.offload_model=true"
+    - 'inference.tag="v2_stream"'
+
+resources:
+  partition: "mi300x"
+  time_limit: "1:30:00"

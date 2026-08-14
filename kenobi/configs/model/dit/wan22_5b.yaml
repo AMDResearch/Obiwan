@@ -1,0 +1,43 @@
+# Wan2.2 TI2V-5B DiT (48-channel latents, per-token time modulation, no CLIP branch)
+#
+# Config matches ``Wan-AI/Wan2.2-TI2V-5B/config.json`` exactly:
+#   dim=3072, ffn_dim=14336, num_heads=24, num_layers=30,
+#   in_dim=48, out_dim=48, text_len=512.
+# See ``kenobi.models.wan22.dit.backbone.Wan22DiTBackbone`` for the full key layout.
+
+_target_: kenobi.models.wan22.dit.model.Wan22DiTModel
+
+model_id: "Wan-AI/Wan2.2-TI2V-5B"
+checkpoint_dir: "models/wan22/Wan2.2-TI2V-5B"
+load_weights: true
+strict_checkpoint: true
+
+# Backbone
+dim: 3072
+num_layers: 30
+num_heads: 24
+ffn_dim: 14336
+freq_dim: 256
+dropout: 0.0
+window_size: [-1, -1]
+qk_norm: true
+cross_attn_norm: true
+eps: 1.0e-6
+
+# Inputs / outputs
+in_channels: 48
+out_channels: 48
+patch_size: [1, 2, 2]
+text_dim: 4096
+text_len: 512
+
+# Diffusion / attention
+num_train_timesteps: 1000
+# MI300X + MI250X deployments default to SDPA for compatibility; can be flipped
+# to `flash` via dit.attention_type=flash once flash-attention is verified.
+attention_type: sdpa
+
+# Device / precision
+device: "cuda"
+device_id: 0
+precision: "bfloat16"

@@ -1,0 +1,44 @@
+# Stage 1 single-window autoregressive smoke (Yoda Wan2.2 TI2V-5B; unified pipeline).
+#
+# Runs the unified YodaWan22TI2V denoise loop with the autoregressive
+# (full pyramid) schedule via stagger=1.0. text_cfg_scale=5.0 matches
+# the kenobi WanTI2V baseline; history_cfg_scale=0.0 disables the
+# history-axis CFG so the loop runs cleanly on base Wan 2.2 / v1 LoRA
+# without the OOD HG-renoised inputs (those require a v2 HG-aware
+# LoRA - see TODO.md).
+#
+# Single window, context_frames=1 (I2V). 1280*704 @ 24 fps, 121
+# frames, 50 steps. mi300x.
+#
+# Usage:
+#   hyperdrive run experiments/yoda/yoda_wan22_single_window_ar.yaml
+#   hyperdrive run experiments/yoda/yoda_wan22_single_window_ar.yaml --dry-run
+
+experiment:
+  name: "yoda-wan22-ar-single-window"
+  description: "Stage 1: single-window pyramid I2V via unified denoise (text-CFG only)"
+  tags: [inference, yoda, wan22, ti2v, diffusion-forcing, autoregressive, mi300x]
+
+task:
+  script: "yoda/scripts/generate_yoda_wan22.py"
+  config_name: "wan22/inference"
+  overrides:
+    - 'inference.prompt="Summer beach vacation style, a white cat wearing sunglasses sits on a surfboard. The fluffy-furred feline gazes directly at the camera with a relaxed expression. Blurred beach scenery forms the background featuring crystal-clear waters, distant green hills, and a blue sky dotted with white clouds."'
+    - 'inference.image_path="models/wan22/Wan2.2-TI2V-5B/examples/i2v_input.JPG"'
+    - "inference.stagger=1.0"
+    - "inference.context_frames=1"
+    - "inference.text_cfg_scale=5.0"
+    - "inference.history_cfg_scale=0.0"
+    - 'inference.history_renoising_mode="vanilla"'
+    - "inference.sampling_steps=50"
+    - "inference.frame_num=121"
+    - 'inference.size="1280*704"'
+    - "inference.fps=24"
+    - "inference.seed=42"
+    - "inference.flow_shift=5.0"
+    - "inference.offload_model=true"
+    - 'inference.tag="ar"'
+
+resources:
+  partition: "mi300x"
+  time_limit: "1:00:00"
