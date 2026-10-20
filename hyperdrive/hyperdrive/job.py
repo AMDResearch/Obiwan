@@ -3,6 +3,7 @@
 import logging
 import os
 import re
+import shlex
 import signal
 from datetime import datetime
 from pathlib import Path
@@ -10,7 +11,7 @@ from typing import Optional, Dict, Any, List, Tuple
 import uuid
 
 from hyperdrive.config import ClusterConfig
-from hyperdrive.connection import ClusterConnectionProtocol
+from hyperdrive.connection import ClusterConnectionProtocol, quote_remote_path
 from hyperdrive.state import JobStatus, JobType, JobStateManager
 
 logger = logging.getLogger(__name__)
@@ -251,7 +252,8 @@ class ClusterJob:
     ) -> Optional["_ProbeResult"]:
         """Ask slurmdbd via ``sacct``; authoritative when accounting is enabled."""
         exit_code, stdout, stderr = connection.execute_command(
-            f"sacct -j {self.slurm_job_id} --format=State,Start,End --noheader --parsable2"
+            f"sacct -j {shlex.quote(str(self.slurm_job_id))} "
+            "--format=State,Start,End --noheader --parsable2"
         )
 
         if exit_code != 0:
@@ -305,7 +307,7 @@ class ClusterJob:
         ``None`` and the caller falls through to the disk probe.
         """
         exit_code, stdout, stderr = connection.execute_command(
-            f"squeue -j {self.slurm_job_id} -h -o '%T|%S|%e'"
+            f"squeue -j {shlex.quote(str(self.slurm_job_id))} -h -o '%T|%S|%e'"
         )
 
         if exit_code != 0:
@@ -377,7 +379,7 @@ class ClusterJob:
 
         # No sentinel but stdout exists -- try regex on the tail.
         exit_code_cmd, tail_stdout, _ = connection.execute_command(
-            f"tail -n 50 {stdout_path}"
+            f"tail -n 50 {quote_remote_path(stdout_path)}"
         )
         if exit_code_cmd == 0:
             match = self._EXIT_CODE_REGEX.search(tail_stdout or "")
@@ -420,7 +422,9 @@ class ClusterJob:
         ``None`` so callers just fall back to leaving the timestamp unset.
         """
         try:
-            exit_code, stdout, _ = connection.execute_command(f"stat -c %Y {path}")
+            exit_code, stdout, _ = connection.execute_command(
+                f"stat -c %Y {quote_remote_path(path)}"
+            )
         except Exception:  # pragma: no cover - connection-specific
             return None
         if exit_code != 0:
@@ -548,9 +552,13 @@ class ClusterJob:
         stdout_path = f"{self.remote_workdir}/slurm-{self.slurm_job_id}.out"
         try:
             if tail_lines:
-                exit_code, stdout, _ = connection.execute_command(f"tail -n {tail_lines} {stdout_path}")
+                exit_code, stdout, _ = connection.execute_command(
+                    f"tail -n {int(tail_lines)} {quote_remote_path(stdout_path)}"
+                )
             else:
-                exit_code, stdout, _ = connection.execute_command(f"cat {stdout_path}")
+                exit_code, stdout, _ = connection.execute_command(
+                    f"cat {quote_remote_path(stdout_path)}"
+                )
             
             logs["stdout"] = stdout if exit_code == 0 else ""
         except:
@@ -560,9 +568,13 @@ class ClusterJob:
         stderr_path = f"{self.remote_workdir}/slurm-{self.slurm_job_id}.err"
         try:
             if tail_lines:
-                exit_code, stderr, _ = connection.execute_command(f"tail -n {tail_lines} {stderr_path}")
+                exit_code, stderr, _ = connection.execute_command(
+                    f"tail -n {int(tail_lines)} {quote_remote_path(stderr_path)}"
+                )
             else:
-                exit_code, stderr, _ = connection.execute_command(f"cat {stderr_path}")
+                exit_code, stderr, _ = connection.execute_command(
+                    f"cat {quote_remote_path(stderr_path)}"
+                )
             
             logs["stderr"] = stderr if exit_code == 0 else ""
         except:
@@ -625,7 +637,9 @@ class ClusterJob:
         
         try:
             logger.info(f"Cancelling job {self.job_id} (SLURM ID: {self.slurm_job_id})")
-            exit_code, stdout, stderr = connection.execute_command(f"scancel {self.slurm_job_id}")
+            exit_code, stdout, stderr = connection.execute_command(
+                f"scancel {shlex.quote(str(self.slurm_job_id))}"
+            )
             
             if exit_code == 0:
                 self.status = JobStatus.CANCELLED

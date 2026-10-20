@@ -115,13 +115,15 @@ Hyperdrive supports three authentication methods (in order of preference):
 
 ### Environment Variables
 
-You can use environment variables in configuration:
+Config values are taken literally; hyperdrive does not expand environment
+variables in them. Two cases are covered anyway: `cluster.username` defaults to
+your local `$USER`, and in ssh mode a `cluster.base_dir` starting with `~` or
+`$HOME` is resolved against the home directory on the cluster.
 
 ```yaml
 cluster:
-  hostname: "${CLUSTER_HOSTNAME}"
-  username: "${USER}"
-  base_dir: "${HOME}/your-project"
+  hostname: "mycluster"          # literal, or a ~/.ssh/config Host alias
+  base_dir: "~/your-project"     # or "$HOME/your-project"; resolved on the cluster
 ```
 
 ## SLURM Configuration

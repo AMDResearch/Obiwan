@@ -7,6 +7,7 @@ An experiment YAML composes four concerns:
   - resource overrides (optional SLURM parameter overrides)
 """
 
+import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -151,10 +152,10 @@ class ExperimentConfig:
         semantics (add / force-set / delete) and must not be silently
         merged with bare assignments.
         """
-        parts: List[str] = ["python", self.task.script]
+        parts: List[str] = ["python", shlex.quote(self.task.script)]
 
         if self.task.config_name:
-            parts.append(f"--config-name={self.task.config_name}")
+            parts.append(shlex.quote(f"--config-name={self.task.config_name}"))
 
         all_overrides: List[str] = list(self.task.overrides)
         all_overrides.append(f"output_dir={output_dir}")
@@ -209,12 +210,8 @@ class ExperimentConfig:
 
 
 def _shell_safe_override(override: str) -> str:
-    """Wrap a Hydra override in single quotes if it contains shell-sensitive chars."""
-    needs_quoting = any(ch in override for ch in ('"', "'", " ", "(", ")", "$", ";"))
-    if needs_quoting:
-        escaped = override.replace("'", "'\\''")
-        return f"'{escaped}'"
-    return override
+    """Quote a Hydra override for the shell; plain ``key=value`` stays as written."""
+    return shlex.quote(override)
 
 
 def _bare_set_key(override: str) -> Optional[str]:

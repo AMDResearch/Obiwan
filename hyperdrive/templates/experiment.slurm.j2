@@ -31,8 +31,8 @@
 
 # ── Job information ──────────────────────────────────────────────────
 echo "================================================================"
-echo "Experiment: {{ experiment_name }}"
-echo "Job Name:   {{ job_name }}"
+echo "Experiment: "{{ experiment_name | shquote }}
+echo "Job Name:   "{{ job_name | shquote }}
 echo "Job ID:     $SLURM_JOB_ID"
 {%- if array_size %}
 echo "Array Task: $SLURM_ARRAY_TASK_ID"
@@ -65,7 +65,7 @@ mkdir -p "${SCRATCH_BASE}" "${SCRATCH_MODELS}" "${JOB_WORKDIR}"
 # job logs ``cache hit`` and continues.
 (
   flock 9
-  for p in {{ model_stage.paths | join(' ') }}; do
+  for p in {{ model_stage.paths | map('shquote') | join(' ') }}; do
     src="${SOURCE_MODELS}/${p}"
     dst="${SCRATCH_MODELS}/${p}"
     if [ ! -d "${src}" ]; then
@@ -121,7 +121,7 @@ cd "${JOB_WORKDIR}"
 trap 'rm -rf "${JOB_WORKDIR}"' EXIT
 echo "Working directory: $(pwd) (model_stage on /scratch)"
 {%- else %}
-cd {{ base_dir }}
+cd "{{ base_dir }}"
 echo "Working directory: $(pwd)"
 {%- endif %}
 echo ""
@@ -159,7 +159,7 @@ if [ ! -f "{{ base_dir }}/venv/bin/activate" ]; then
 fi
 
 echo "Activating virtual environment..."
-source {{ base_dir }}/venv/bin/activate
+source "{{ base_dir }}/venv/bin/activate"
 
 # Flush Python/Hydra logs to slurm-*.out promptly (long HF downloads otherwise look "stuck").
 export PYTHONUNBUFFERED=1
@@ -207,14 +207,14 @@ fi
 echo ""
 
 # ── Output directory ─────────────────────────────────────────────────
-mkdir -p {{ log_dir }}/output
+mkdir -p "{{ log_dir }}/output"
 echo "Run directory: {{ log_dir }}"
 echo ""
 
 # ── Run experiment ───────────────────────────────────────────────────
 echo "================================================================"
 echo "Starting experiment..."
-echo "Command: {{ script_command }}"
+echo "Command: "{{ script_command | shquote }}
 echo "================================================================"
 echo ""
 
@@ -225,8 +225,8 @@ exit_code=$?
 # Drop a deterministic terminal marker for hyperdrive's disk-based status
 # probe (used on clusters without slurmdbd, where sacct is unavailable).
 # Atomic rename so a reader never sees a half-written file.
-echo "$exit_code" > {{ log_dir }}/exit_code.txt.tmp
-mv {{ log_dir }}/exit_code.txt.tmp {{ log_dir }}/exit_code.txt
+echo "$exit_code" > "{{ log_dir }}/exit_code.txt.tmp"
+mv "{{ log_dir }}/exit_code.txt.tmp" "{{ log_dir }}/exit_code.txt"
 
 echo ""
 echo "================================================================"
@@ -235,7 +235,7 @@ echo "Experiment finished with exit code: $exit_code"
 if [ -d "{{ log_dir }}/output" ]; then
     echo ""
     echo "Output files:"
-    ls -lh {{ log_dir }}/output/ 2>/dev/null || echo "  (none)"
+    ls -lh "{{ log_dir }}/output/" 2>/dev/null || echo "  (none)"
 fi
 
 echo ""

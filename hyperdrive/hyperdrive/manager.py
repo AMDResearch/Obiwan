@@ -18,6 +18,7 @@ from hyperdrive.connection import (
     LocalConnection,
     expand_remote_home,
     is_home_relative,
+    quote_remote_path,
 )
 from hyperdrive.experiment import ExperimentConfig, ResourceOverrides
 from hyperdrive.job import ClusterJob
@@ -56,6 +57,7 @@ class ClusterManager:
 
         template_dir = Path(__file__).parent.parent / "templates"
         self.jinja_env = Environment(loader=FileSystemLoader(str(template_dir)))
+        self.jinja_env.filters["shquote"] = shlex.quote
 
     # ------------------------------------------------------------------ #
     # Connection helpers
@@ -333,9 +335,9 @@ class ClusterManager:
 
         return f"""#!/usr/bin/env bash
 set -u
-RUN_DIR="{run_dir}"
-BASE_DIR="{base_dir}"
-VENV_ACTIVATE="{venv_activate}"
+RUN_DIR={shlex.quote(run_dir)}
+BASE_DIR={shlex.quote(base_dir)}
+VENV_ACTIVATE={shlex.quote(venv_activate)}
 cd "$BASE_DIR"
 exec >"$RUN_DIR/run.stdout.log" 2>"$RUN_DIR/run.stderr.log"
 echo "================================================================"
@@ -423,7 +425,7 @@ exit "$exit_code"
 
             connection.write_file(launcher_path, launcher_body)
             chmod_ec, _, chmod_err = connection.execute_command(
-                f"chmod +x {launcher_path}", workdir=base_dir
+                f"chmod +x {quote_remote_path(launcher_path)}", workdir=base_dir
             )
             if chmod_ec != 0:
                 raise RuntimeError(
@@ -545,7 +547,7 @@ exit "$exit_code"
 
             logger.info("Submitting job to SLURM")
             exit_code, stdout, stderr = connection.execute_command(
-                f"sbatch {script_path}",
+                f"sbatch {quote_remote_path(script_path)}",
                 workdir=base_dir,
             )
 

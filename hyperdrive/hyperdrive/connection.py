@@ -5,6 +5,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Protocol, Tuple, Union
 import paramiko
@@ -105,18 +106,45 @@ def _apply_host_key_policy(
         client.set_missing_host_key_policy(_RejectUnknownHost(alias))
 
 
+_HOME_PREFIXES = ("~", "$HOME", "${HOME}")
+
+
+def _split_home_prefix(path: str) -> Tuple[Optional[str], str]:
+    """Split a leading ``~``, ``$HOME`` or ``${HOME}`` (alone or before ``/``) off *path*."""
+    for prefix in _HOME_PREFIXES:
+        if path == prefix or path.startswith(prefix + "/"):
+            return prefix, path[len(prefix):]
+    return None, path
+
+
 def is_home_relative(path: Optional[str]) -> bool:
-    """True for ``~`` and ``~/...``, the forms resolved against the remote home."""
-    return bool(path) and (path == "~" or path.startswith("~/"))
+    """True when *path* starts with the remote home: ``~``, ``$HOME`` or ``${HOME}``."""
+    return bool(path) and _split_home_prefix(path)[0] is not None
 
 
 def expand_remote_home(path: str, home: str) -> str:
-    """Replace a leading ``~`` (alone or as ``~/``) in *path* with *home*."""
-    if path == "~":
-        return home
-    if path.startswith("~/"):
-        return home.rstrip("/") + path[1:]
-    return path
+    """Replace a leading ``~``, ``$HOME`` or ``${HOME}`` in *path* with *home*."""
+    prefix, rest = _split_home_prefix(path)
+    if prefix is None:
+        return path
+    return home.rstrip("/") + rest if rest else home
+
+
+def quote_remote_path(path: Union[str, Path]) -> str:
+    """Shell-quote *path* for a command, leaving a leading home prefix expandable.
+
+    Job records written before ``base_dir`` resolution can still hold
+    ``~/...`` or ``$HOME/...`` paths, and the shell expands neither once quoted.
+    """
+    path = str(path)
+    prefix, rest = _split_home_prefix(path)
+    if prefix is None:
+        return shlex.quote(path)
+    head = "~" if prefix == "~" else f'"{prefix}"'
+    tail = rest[1:]
+    if not rest:
+        return head
+    return f"{head}/{shlex.quote(tail)}" if tail else f"{head}/"
 
 
 class ClusterConnectionProtocol(Protocol):
@@ -442,7 +470,7 @@ class ClusterConnection:
         try:
             # Change to working directory if specified
             if workdir:
-                command = f"cd {workdir} && {command}"
+                command = f"cd {quote_remote_path(workdir)} && {command}"
             
             logger.debug(f"Executing command: {command}")
             stdin, stdout, stderr = self.client.exec_command(command, timeout=timeout)
@@ -484,7 +512,7 @@ class ClusterConnection:
         Returns:
             True if file/directory exists, False otherwise
         """
-        exit_code, _, _ = self.execute_command(f"test -e {remote_path}")
+        exit_code, _, _ = self.execute_command(f"test -e {quote_remote_path(remote_path)}")
         return exit_code == 0
     
     def upload_file(
@@ -576,7 +604,7 @@ class ClusterConnection:
             remote_path: Path to directory to create
         """
         logger.debug(f"Creating directory: {remote_path}")
-        self.execute_command(f"mkdir -p {remote_path}")
+        self.execute_command(f"mkdir -p {quote_remote_path(remote_path)}")
     
     def read_file(self, remote_path: str) -> str:
         """Read file content from cluster.
@@ -587,7 +615,7 @@ class ClusterConnection:
         Returns:
             File content as string
         """
-        exit_code, stdout, stderr = self.execute_command(f"cat {remote_path}")
+        exit_code, stdout, stderr = self.execute_command(f"cat {quote_remote_path(remote_path)}")
         
         if exit_code != 0:
             raise FileNotFoundError(f"Failed to read file {remote_path}: {stderr}")
@@ -601,15 +629,16 @@ class ClusterConnection:
             remote_path: Path to file on cluster
             content: Content to write
         """
-        # Escape content for shell
-        escaped_content = content.replace("'", "'\"'\"'")
-        
         # Create parent directory
         parent_dir = str(Path(remote_path).parent)
         self.create_directory(parent_dir)
         
-        # Write file
-        command = f"cat > {remote_path} << 'HYPERDRIVE_EOF'\n{content}\nHYPERDRIVE_EOF"
+        # A fresh delimiter per call, so no line of the content can end the
+        # heredoc early and have the rest run as shell commands.
+        delimiter = f"HYPERDRIVE_EOF_{uuid.uuid4().hex}"
+        command = (
+            f"cat > {quote_remote_path(remote_path)} << '{delimiter}'\n{content}\n{delimiter}"
+        )
         exit_code, stdout, stderr = self.execute_command(command)
         
         if exit_code != 0:

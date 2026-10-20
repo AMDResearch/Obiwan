@@ -18,13 +18,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   always refused. **Behaviour change:** a cluster never reached with plain
   `ssh` now fails with a message to run `ssh <alias>` once.
 
-### Fixed -- hyperdrive resolves `~` in an ssh-mode `base_dir`
+### Security -- hyperdrive quotes values in shell commands and scripts
+
+- Remote commands (`tail`, `cat`, `sbatch`, `scancel`, `git checkout`, and
+  others), the SLURM batch template, and the subprocess launcher interpolated
+  paths, job IDs, branch names, and Hydra overrides without shell quoting. An
+  override or prompt containing a backtick, `|`, `>`, or `*` was interpreted by
+  the shell, and a line reading `HYPERDRIVE_EOF` in a file written to the
+  cluster ended its heredoc early and ran the lines after it. All of these now
+  reach the shell as literals, and the log-tail count is coerced to an
+  integer. CodeQL reported part of this as
+  `py/shell-command-constructed-from-input`.
+
+### Fixed -- hyperdrive resolves `~` and `$HOME` in an ssh-mode `base_dir`
 
 - A `base_dir` such as `~/your-project`, as in the shipped `configs/default.yaml`,
   reached SLURM unexpanded, so `#SBATCH --output` pointed at a literal `~`
-  directory. Hyperdrive now resolves a leading `~` against the remote home
-  directory (one round trip per command) before rendering the batch script.
-  `--dry-run` stays offline and shows `base_dir` as configured.
+  directory. Hyperdrive now resolves a leading `~` or `$HOME` against the
+  remote home directory (one round trip per command) before rendering the
+  batch script. `--dry-run` stays offline and shows `base_dir` as configured.
+  Other environment variables in config values were never expanded; the
+  configuration guide no longer claims they are.
 
 ### Added -- Yoda Wan2.2 v2 LoRA (history-CFG-aware diffusion-forcing fine-tune)
 

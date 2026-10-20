@@ -2,13 +2,14 @@
 
 import hashlib
 import logging
+import shlex
 from pathlib import Path
 from typing import Optional, List
 import git
 from git import Repo, GitCommandError
 
 from hyperdrive.config import SyncConfig
-from hyperdrive.connection import ClusterConnectionProtocol
+from hyperdrive.connection import ClusterConnectionProtocol, quote_remote_path
 
 logger = logging.getLogger(__name__)
 
@@ -177,10 +178,10 @@ class GitSync:
         try:
             # Ensure we're in the repository directory
             commands = [
-                f"cd {remote_repo_path}",
-                f"git fetch origin",
-                f"git checkout {branch}",
-                f"git pull origin {branch}",
+                f"cd {quote_remote_path(remote_repo_path)}",
+                "git fetch origin",
+                f"git checkout {shlex.quote(branch)}",
+                f"git pull origin {shlex.quote(branch)}",
             ]
             
             for cmd in commands:
@@ -249,7 +250,7 @@ class GitSync:
         
         # Try to read stored hash
         exit_code, stored_hash, _ = connection.execute_command(
-            f"cat {hash_file}",
+            f"cat {quote_remote_path(hash_file)}",
             workdir=remote_repo_path,
         )
         

@@ -584,7 +584,12 @@ def onboard(cluster_name: Optional[str], cluster_opt: Optional[str], do_venv: bo
                 manager._rsync_to_cluster(conn, base_dir)
             elif repo_present:
                 console.print(f"Repo present; fetch + checkout {branch} + pull...")
-                for cmd in ("git fetch origin", f"git checkout {branch}", f"git pull origin {branch}"):
+                quoted_branch = shlex.quote(str(branch))
+                for cmd in (
+                    "git fetch origin",
+                    f"git checkout {quoted_branch}",
+                    f"git pull origin {quoted_branch}",
+                ):
                     ec, _, err = conn.execute_command(cmd, workdir=base_dir)
                     if ec != 0:
                         raise RuntimeError(f"'{cmd}' failed: {(err or '').strip()[:200]}")
@@ -601,7 +606,7 @@ def onboard(cluster_name: Optional[str], cluster_opt: Optional[str], do_venv: bo
                         f"Hint: the cluster needs access to {origin} "
                         "(add a deploy key, or use sync.strategy: rsync)."
                     )
-                conn.execute_command(f"git checkout {branch}", workdir=base_dir)
+                conn.execute_command(f"git checkout {shlex.quote(str(branch))}", workdir=base_dir)
 
             activate = f"{base_dir.rstrip('/')}/venv/bin/activate"
             venv_present = conn.file_exists(activate)
