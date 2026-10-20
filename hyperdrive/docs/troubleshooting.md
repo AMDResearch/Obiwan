@@ -792,11 +792,12 @@ If you're still experiencing issues:
    python -c "import torch; print('OK')"
    ```
 
-4. **Keep configurations version-controlled:**
+4. **Keep real cluster profiles out of the repository:**
    ```bash
-   git add hyperdrive/configs/my_cluster.yaml
-   git commit -m "Add cluster configuration"
+   export HYPERDRIVE_CONFIG_DIR=~/.hyperdrive/configs   # profiles live here
    ```
+   A site profile names hosts, partitions, and paths. Version that directory
+   separately if you want history for it.
 
 5. **Monitor jobs actively:**
    ```bash

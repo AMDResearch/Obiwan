@@ -521,23 +521,25 @@ monitor:
 
 ## Tips and Best Practices
 
-### 1. Start with Default Configuration
+### 1. Start from a Shipped Template, Outside the Repository
 
-Copy and modify the default configuration:
+Copy the template into a private config directory rather than into this tree:
 
 ```bash
-cp configs/default.yaml configs/my_cluster.yaml
+mkdir -p ~/.hyperdrive/configs
+cp hyperdrive/configs/default.yaml ~/.hyperdrive/configs/my_cluster.yaml
+export HYPERDRIVE_CONFIG_DIR=~/.hyperdrive/configs
 # Edit my_cluster.yaml with your settings
 ```
 
-### 2. Use Environment Variables
+### 2. Keep Connection Details in `~/.ssh/config`
 
-Keep sensitive information out of config files:
+Point `hostname` at a Host alias; the user, key, port, and ProxyJump then come
+from your SSH config instead of the YAML:
 
 ```yaml
 cluster:
-  hostname: "${CLUSTER_HOSTNAME}"
-  username: "${CLUSTER_USER}"
+  hostname: "mycluster"
 ```
 
 ### 3. Test Configuration
@@ -548,14 +550,11 @@ Verify your configuration before submitting jobs:
 hyperdrive config -c my_cluster
 ```
 
-### 4. Version Control
+### 4. Keep Site Profiles Out of This Repository
 
-Commit your configurations (excluding sensitive data):
-
-```bash
-git add hyperdrive/configs/my_cluster.yaml
-git commit -m "Add cluster configuration"
-```
+A real profile names hosts, partitions, and paths, so it belongs in
+`$HYPERDRIVE_CONFIG_DIR`, not under `hyperdrive/configs/`. Version that
+directory separately if you want history for it.
 
 ### 5. Document Custom Settings
 
