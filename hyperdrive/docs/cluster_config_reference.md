@@ -135,7 +135,7 @@ Types/defaults are from `config.py`. "Modes" = where the field is meaningful.
 | `password` | str | `None` | ssh | Discouraged; use keys. |
 | `base_dir` | str | `.` | all | Repo root. ssh: absolute path on the cluster (SLURM/`output_dir` do NOT expand `~`). local: shared-FS path or `.`. subprocess: this machine's repo root. |
 | `remote_branch` | str | `dev` | ssh (git) | Branch synced/pulled. Falls back to the checked-out branch. |
-| `use_ssh_config` | bool | `true` | ssh | Resolve hostname/user/port/key/ProxyJump from `~/.ssh/config`. |
+| `use_ssh_config` | bool | `true` | ssh | Resolve hostname/user/port/key/ProxyJump and the host-key settings (`StrictHostKeyChecking`, `UserKnownHostsFile`) from `~/.ssh/config`. Host keys are verified either way. |
 | `proxy_jump` | str | `None` | ssh | Explicit jump host (`[user@]host[:port]`); overrides ssh-config `ProxyJump`. |
 
 ### `slurm` (SlurmConfig) - ssh + local

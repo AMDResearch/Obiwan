@@ -2,6 +2,7 @@
 
 import logging
 import os
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -16,6 +17,92 @@ logger = logging.getLogger(__name__)
 # Default OpenSSH client config consulted in ssh mode (overridable per-instance
 # via ``ClusterConnection.ssh_config_path`` for tests / non-standard locations).
 DEFAULT_SSH_CONFIG_PATH = Path("~/.ssh/config").expanduser()
+
+# OpenSSH's defaults when ~/.ssh/config names no known_hosts files for a host.
+DEFAULT_USER_KNOWN_HOSTS = ("~/.ssh/known_hosts", "~/.ssh/known_hosts2")
+DEFAULT_GLOBAL_KNOWN_HOSTS = ("/etc/ssh/ssh_known_hosts", "/etc/ssh/ssh_known_hosts2")
+
+
+class _RejectUnknownHost(paramiko.MissingHostKeyPolicy):
+    """Refuse a server whose host key is not in any known_hosts file."""
+
+    def __init__(self, alias: str):
+        self.alias = alias
+
+    def missing_host_key(self, client, hostname, key):
+        raise paramiko.SSHException(
+            f"host key for {hostname} is not known; run `ssh {self.alias}` once to "
+            "verify and record it, or set StrictHostKeyChecking in ~/.ssh/config"
+        )
+
+
+class _RecordNewHost(paramiko.MissingHostKeyPolicy):
+    """``StrictHostKeyChecking accept-new`` or ``no``: record an unknown host's key.
+
+    OpenSSH also records new keys under ``no``; unlike OpenSSH, a key that
+    differs from a recorded one stays fatal here, because paramiko raises
+    ``BadHostKeyException`` before it consults this policy.
+    """
+
+    def __init__(self, known_hosts: Path, hash_names: bool):
+        self.known_hosts = known_hosts
+        self.hash_names = hash_names
+
+    def missing_host_key(self, client, hostname, key):
+        client.get_host_keys().add(hostname, key.get_name(), key)
+        name = paramiko.HostKeys.hash_host(hostname) if self.hash_names else hostname
+        self.known_hosts.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        needs_newline = (
+            self.known_hosts.is_file()
+            and self.known_hosts.stat().st_size > 0
+            and not self.known_hosts.read_bytes().endswith(b"\n")
+        )
+        with self.known_hosts.open("a", encoding="utf-8") as fh:
+            fh.write(("\n" if needs_newline else "") + f"{name} {key.get_name()} {key.get_base64()}\n")
+        logger.warning(
+            "Permanently added %s (%s) to %s", hostname, key.get_name(), self.known_hosts
+        )
+
+
+def _known_hosts_paths(value: Any, defaults: Tuple[str, ...]) -> List[Path]:
+    """Split an ssh_config known-hosts value: whitespace-separated, quotable."""
+    if not value:
+        parts = list(defaults)
+    elif isinstance(value, (list, tuple)):
+        parts = [p for v in value for p in shlex.split(str(v))]
+    else:
+        parts = shlex.split(str(value))
+    return [Path(p).expanduser() for p in parts]
+
+
+def _apply_host_key_policy(
+    client: paramiko.SSHClient, ssh_cfg: Dict[str, Any], alias: str
+) -> None:
+    """Verify server host keys for *alias* the way OpenSSH would.
+
+    Loads the known_hosts files ``~/.ssh/config`` names for the host, or
+    OpenSSH's defaults, then lets ``StrictHostKeyChecking`` decide what happens
+    to a server with no recorded key: unset, ``yes`` and ``ask`` refuse it
+    (there is no terminal to ask on), while ``accept-new`` and ``no`` record it.
+    """
+    user_files = _known_hosts_paths(ssh_cfg.get("userknownhostsfile"), DEFAULT_USER_KNOWN_HOSTS)
+    global_files = _known_hosts_paths(
+        ssh_cfg.get("globalknownhostsfile"), DEFAULT_GLOBAL_KNOWN_HOSTS
+    )
+    for path in global_files + user_files:
+        if not path.is_file():
+            continue
+        try:
+            client.load_system_host_keys(str(path))
+        except OSError as e:
+            logger.debug("Could not read known_hosts file %s: %s", path, e)
+
+    mode = str(ssh_cfg.get("stricthostkeychecking") or "yes").strip().lower()
+    if mode in ("accept-new", "no", "off"):
+        hashed = str(ssh_cfg.get("hashknownhosts") or "").strip().lower() == "yes"
+        client.set_missing_host_key_policy(_RecordNewHost(user_files[0], hashed))
+    else:
+        client.set_missing_host_key_policy(_RejectUnknownHost(alias))
 
 
 class ClusterConnectionProtocol(Protocol):
@@ -128,6 +215,13 @@ class ClusterConnection:
             return {}
         return dict(ssh_cfg.lookup(host))
 
+    def _cluster_ssh_config(self) -> Dict[str, Any]:
+        """``~/.ssh/config`` settings for this cluster's host, when consulted."""
+        cfg = self.config
+        if cfg.mode == "ssh" and cfg.use_ssh_config and cfg.hostname:
+            return self._lookup_ssh_config(cfg.hostname)
+        return {}
+
     def _resolve_ssh_params(self) -> Dict[str, Any]:
         """Compute ``paramiko.SSHClient.connect`` kwargs for this cluster.
 
@@ -140,9 +234,7 @@ class ClusterConnection:
         cfg = self.config
         default_user = os.environ.get("USER", "")
 
-        ssh_cfg: Dict[str, Any] = {}
-        if cfg.mode == "ssh" and cfg.use_ssh_config and cfg.hostname:
-            ssh_cfg = self._lookup_ssh_config(cfg.hostname)
+        ssh_cfg = self._cluster_ssh_config()
 
         params: Dict[str, Any] = {}
 
@@ -245,7 +337,7 @@ class ClusterConnection:
 
         logger.info("Opening ProxyJump channel via %s@%s:%s", j_user, real_j_host, j_port)
         jump = paramiko.SSHClient()
-        jump.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        _apply_host_key_policy(jump, jcfg, j_host)
         jkw: Dict[str, Any] = {"hostname": real_j_host, "port": j_port, "username": j_user, "timeout": 30}
         if j_keys:
             jkw["key_filename"] = j_keys
@@ -269,7 +361,7 @@ class ClusterConnection:
         
         try:
             self.client = paramiko.SSHClient()
-            self.client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            _apply_host_key_policy(self.client, self._cluster_ssh_config(), self.config.hostname or "")
 
             connect_kwargs = self._resolve_ssh_params()
 

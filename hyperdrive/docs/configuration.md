@@ -76,6 +76,16 @@ Precedence is **explicit YAML value > `~/.ssh/config` value > built-in default**
 (an explicit `username`/`port`/`key_file` in the YAML still wins). Set
 `use_ssh_config: false` to force the literal `hostname` and skip the file.
 
+**Host keys:** every ssh-mode connection, including the ProxyJump hop, checks
+the server's host key against your known_hosts files: the ones
+`UserKnownHostsFile` and `GlobalKnownHostsFile` name in `~/.ssh/config`, or
+OpenSSH's defaults. `StrictHostKeyChecking` decides what happens to a server
+with no recorded key. Unset, `yes`, and `ask` refuse it, since there is no
+terminal to ask on; `accept-new` and `no` record the new key, hashed when
+`HashKnownHosts yes` is set. A key that differs from a recorded one is always
+refused, even under `no`. To accept a new cluster, run `ssh <alias>` once and
+check the fingerprint.
+
 **ProxyJump / bastions:** if the resolved Host has a `ProxyJump`, Hyperdrive
 opens a forwarded channel through the jump host automatically (single hop). You
 can also set `proxy_jump: "user@bastion:22"` explicitly in the YAML to override

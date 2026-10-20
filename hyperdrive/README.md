@@ -261,7 +261,9 @@ hyperdrive onboard <cluster> --force-venv
 Hyperdrive drives remote SLURM clusters over SSH from your laptop. In ssh mode
 it resolves `cluster.hostname` through your `~/.ssh/config` (aliases, per-host
 `User`/`IdentityFile`, and `ProxyJump` all work), so a cluster YAML can just
-reference a bare Host alias. Typical flow for a new cluster:
+reference a bare Host alias. Host keys are checked against your known_hosts
+files, so connect once with `ssh <alias>` before first use. Typical flow for a
+new cluster:
 
 ```bash
 hyperdrive doctor  remote_mycluster     # what's missing?

@@ -31,8 +31,9 @@ issues most relevant here are:
 - Path traversal or arbitrary writes through user-supplied paths, such as
   output directories, dataset roots, or experiment definitions.
 - Credential handling in the experiment runner. It intentionally reads SSH
-  connection details from your `~/.ssh/config` and never stores keys or
-  passwords in tracked files; report anything that contradicts that.
+  connection details from your `~/.ssh/config`, verifies cluster host keys
+  against your known_hosts files, and never stores keys or passwords in
+  tracked files; report anything that contradicts that.
 
 Out of scope: the content of generated videos, model weight behaviour, and
 vulnerabilities in upstream dependencies, which should go to those projects

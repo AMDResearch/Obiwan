@@ -31,6 +31,31 @@ Error loading configuration: Failed to connect to cluster: [Errno -2] Name or se
      port: 22                        # Correct SSH port?
    ```
 
+### Host Key Not Known
+
+**Symptoms:**
+```
+Failed to connect to cluster: host key for login.cluster.edu is not known; run `ssh mycluster` once to verify and record it, or set StrictHostKeyChecking in ~/.ssh/config
+```
+
+Hyperdrive checks every server's host key against your known_hosts files and,
+like `ssh` without a terminal, refuses a server it has never seen.
+
+**Solutions:**
+
+1. **Record the key once, interactively:**
+   ```bash
+   ssh mycluster    # compare the fingerprint with the one your site publishes
+   ```
+
+2. **Trust new hosts automatically** (for example short-lived cloud nodes) in
+   `~/.ssh/config`:
+   ```
+   Host mycluster
+       StrictHostKeyChecking accept-new
+   ```
+   A key that later changes is still refused.
+
 ### SSH Authentication Failed
 
 **Symptoms:**

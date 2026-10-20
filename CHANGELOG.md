@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security -- hyperdrive verifies SSH host keys
+
+- ssh-mode connections, including the ProxyJump hop, accepted any server host
+  key: paramiko's `AutoAddPolicy` with no known_hosts loaded, so a
+  man-in-the-middle could impersonate a cluster. They now check host keys
+  against the known_hosts files `~/.ssh/config` names (OpenSSH's defaults
+  otherwise) and follow `StrictHostKeyChecking`: unset, `yes`, and `ask` refuse
+  an unknown host, while `accept-new` and `no` record its key. A changed key is
+  always refused. **Behaviour change:** a cluster never reached with plain
+  `ssh` now fails with a message to run `ssh <alias>` once.
+
 ### Added -- Yoda Wan2.2 v2 LoRA (history-CFG-aware diffusion-forcing fine-tune)
 
 - New captioned, pre-chunked dataset adapter
