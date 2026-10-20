@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional, Dict, Any, List
 
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from hyperdrive.config import ClusterConfig
 from hyperdrive.connection import (
@@ -56,7 +56,12 @@ class ClusterManager:
         self._remote_home: Optional[str] = None
 
         template_dir = Path(__file__).parent.parent / "templates"
-        self.jinja_env = Environment(loader=FileSystemLoader(str(template_dir)))
+        # HTML escaping would corrupt the shell scripts these templates render,
+        # so only HTML/XML templates get it.
+        self.jinja_env = Environment(
+            loader=FileSystemLoader(str(template_dir)),
+            autoescape=select_autoescape(("html", "xml"), default_for_string=False),
+        )
         self.jinja_env.filters["shquote"] = shlex.quote
 
     # ------------------------------------------------------------------ #

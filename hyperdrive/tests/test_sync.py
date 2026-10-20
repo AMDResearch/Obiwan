@@ -138,8 +138,7 @@ def test_get_remote_url(mock_git_repo):
     config = SyncConfig()
     sync = GitSync(mock_git_repo, config)
     
-    url = sync.get_remote_url()
-    assert "github.com" in url or "git@" in url
+    assert sync.get_remote_url() == "git@github.com:test/test.git"
 
 
 def test_get_commit_info(mock_git_repo):

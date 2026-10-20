@@ -19,6 +19,13 @@ def test_manager_init(test_config, state_manager):
     assert manager.monitor is not None
 
 
+def test_batch_templates_render_without_html_escaping(test_config, state_manager):
+    """Autoescape applies to HTML/XML templates only; shell scripts render verbatim."""
+    env = ClusterManager(test_config, state_manager=state_manager).jinja_env
+    assert env.autoescape("experiment.slurm.j2") is False
+    assert env.autoescape("report.html") is True
+
+
 def test_manager_from_config(temp_dir, test_config):
     """Test creating manager from configuration name."""
     # Save test config
