@@ -62,7 +62,8 @@ NOT Hydra). Layering: `configs/clusters/<machine>.yaml` (machine facts) +
 `configs/projects/<project>.yaml` (project facts) + `configs/<combo>.yaml`
 (`extends: [clusters/<m>, projects/<p>]` + `mode`/`base_dir`). Machine profiles
 and project overlays are partials (subdirs, not listed by `hyperdrive list`).
-`base_dir` must be absolute for ssh (SLURM/`output_dir` do not expand `~`).
+For ssh, `base_dir` may be absolute or start with `~/`; hyperdrive resolves `~`
+against the remote home before submitting (SLURM would take it literally).
 Reference: `hyperdrive/docs/cluster_config_reference.md`; registry + runbook:
 `hyperdrive/docs/clusters.md`.
 

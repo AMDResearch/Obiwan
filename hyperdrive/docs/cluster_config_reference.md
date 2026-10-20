@@ -82,7 +82,7 @@ cluster:
   mode: "ssh"
   hostname: "example"        # REQUIRED (may be a ~/.ssh/config alias)
   use_ssh_config: true       # resolve hostname/user/key/ProxyJump from ~/.ssh/config
-  base_dir: "/home/you/proj" # REQUIRED; absolute (SLURM does not expand ~)
+  base_dir: "/home/you/proj" # REQUIRED; absolute, or ~/... (resolved on the cluster)
   remote_branch: "dev"
   # port / key_file / password / proxy_jump: usually inherited from ~/.ssh/config
 slurm:
@@ -133,7 +133,7 @@ Types/defaults are from `config.py`. "Modes" = where the field is meaningful.
 | `port` | int | `22` | ssh | Non-default wins over ssh-config `Port`. |
 | `key_file` | str | `None` | ssh | Explicit key wins over ssh-config `IdentityFile`. |
 | `password` | str | `None` | ssh | Discouraged; use keys. |
-| `base_dir` | str | `.` | all | Repo root. ssh: absolute path on the cluster (SLURM/`output_dir` do NOT expand `~`). local: shared-FS path or `.`. subprocess: this machine's repo root. |
+| `base_dir` | str | `.` | all | Repo root. ssh: path on the cluster, absolute or starting with `~/`; hyperdrive resolves `~` against the remote home directory before submitting, since SLURM's `--output` would take it literally. local: shared-FS path or `.`. subprocess: this machine's repo root. |
 | `remote_branch` | str | `dev` | ssh (git) | Branch synced/pulled. Falls back to the checked-out branch. |
 | `use_ssh_config` | bool | `true` | ssh | Resolve hostname/user/port/key/ProxyJump and the host-key settings (`StrictHostKeyChecking`, `UserKnownHostsFile`) from `~/.ssh/config`. Host keys are verified either way. |
 | `proxy_jump` | str | `None` | ssh | Explicit jump host (`[user@]host[:port]`); overrides ssh-config `ProxyJump`. |

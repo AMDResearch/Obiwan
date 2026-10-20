@@ -18,6 +18,7 @@ from hyperdrive.cluster_resolver import (
     ClusterResolutionError,
     resolve_cluster_for_job,
 )
+from hyperdrive.connection import expand_remote_home, is_home_relative
 from hyperdrive.experiment import ExperimentConfig, ResourceOverrides
 from hyperdrive.state import JobStateManager, JobStatus, JobType
 
@@ -489,7 +490,7 @@ def doctor(cluster_name: Optional[str], cluster_opt: Optional[str]):
         manager = ClusterManager.from_config(config_name=resolved)
         cfg = manager.config
         mode = cfg.cluster.mode
-        base_dir = manager._get_base_dir()
+        base_dir = manager._get_base_dir(resolve_remote=False)
         console.print(
             f"\n[bold cyan]Doctor: {resolved}[/bold cyan] "
             f"(mode={mode}, base_dir={base_dir})\n"
@@ -501,6 +502,9 @@ def doctor(cluster_name: Optional[str], cluster_opt: Optional[str]):
                 ec, out, err = conn.execute_command("echo hyperdrive-doctor-ok")
                 conn_ok = ec == 0 and "hyperdrive-doctor-ok" in out
                 checks.append(("connect / exec", conn_ok, "" if conn_ok else (err or "").strip()[:140]))
+
+                if mode == "ssh" and is_home_relative(base_dir):
+                    base_dir = expand_remote_home(base_dir, conn.home_directory())
 
                 ec, _, _ = conn.execute_command(f"test -d {shlex.quote(base_dir)}")
                 checks.append(("base_dir exists", ec == 0, base_dir))

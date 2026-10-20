@@ -12,7 +12,13 @@ from typing import Optional, Dict, Any, List
 from jinja2 import Environment, FileSystemLoader
 
 from hyperdrive.config import ClusterConfig
-from hyperdrive.connection import ClusterConnection, ClusterConnectionProtocol, LocalConnection
+from hyperdrive.connection import (
+    ClusterConnection,
+    ClusterConnectionProtocol,
+    LocalConnection,
+    expand_remote_home,
+    is_home_relative,
+)
 from hyperdrive.experiment import ExperimentConfig, ResourceOverrides
 from hyperdrive.job import ClusterJob
 from hyperdrive.sync import GitSync
@@ -46,6 +52,7 @@ class ClusterManager:
 
         self.git_sync = GitSync(self.repo_path, self.config.sync)
         self.monitor = JobMonitor(self.config.monitor)
+        self._remote_home: Optional[str] = None
 
         template_dir = Path(__file__).parent.parent / "templates"
         self.jinja_env = Environment(loader=FileSystemLoader(str(template_dir)))
@@ -54,11 +61,24 @@ class ClusterManager:
     # Connection helpers
     # ------------------------------------------------------------------ #
 
-    def _get_base_dir(self) -> str:
+    def _get_base_dir(self, resolve_remote: bool = True) -> str:
+        """Repo root on the target.
+
+        In ssh mode a leading ``~`` is resolved against the remote home
+        directory (one round trip, cached), because SLURM's ``--output`` and
+        any quoted path would otherwise take it literally. ``resolve_remote=False``
+        returns the configured value without connecting.
+        """
         if self.config.cluster.mode in ("local", "subprocess"):
             b = self.config.cluster.base_dir or "."
             return str(Path(b).expanduser().resolve())
-        return self.config.cluster.base_dir
+        base_dir = self.config.cluster.base_dir
+        if resolve_remote and is_home_relative(base_dir):
+            if self._remote_home is None:
+                with self._get_connection() as connection:
+                    self._remote_home = connection.home_directory()
+            base_dir = expand_remote_home(base_dir, self._remote_home)
+        return base_dir
 
     def _get_connection(self) -> ClusterConnectionProtocol:
         if self.config.cluster.mode in ("local", "subprocess"):
@@ -169,7 +189,7 @@ class ClusterManager:
 
         merged_res = _merge_resources(experiment.resources, resource_overrides)
 
-        base_dir = self._get_base_dir()
+        base_dir = self._get_base_dir(resolve_remote=not dry_run)
         remote_workdir = f"{base_dir}/runs/{job.job_id}"
         remote_output_dir = f"{remote_workdir}/output"
 
@@ -243,6 +263,11 @@ class ClusterManager:
         syntax = Syntax(slurm_script, "bash", theme="monokai", line_numbers=True)
         console.print()
         console.print(Panel(syntax, title="[bold cyan]Generated SLURM Script (dry run)[/bold cyan]", border_style="cyan"))
+        if self.config.cluster.mode == "ssh" and is_home_relative(self.config.cluster.base_dir):
+            console.print(
+                "[dim]base_dir is shown as configured; a real submission resolves ~ "
+                "to the remote home directory.[/dim]"
+            )
         console.print()
         return job
 

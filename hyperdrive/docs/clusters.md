@@ -56,8 +56,9 @@ needs only the alias name.
    `slurm:` defaults. Leave `default_gpus_per_node: null` unless you know your
    partition's GRES syntax — a mismatched GPU request is rejected by SLURM.
 4. Copy `configs/projects/example_project.yaml` to
-   `configs/projects/<project>.yaml` and set `base_dir` to an absolute path.
-   It must be absolute: SLURM's `--output` and `--chdir` do not expand `~`.
+   `configs/projects/<project>.yaml` and set `base_dir`. An absolute path or
+   one starting with `~/` both work; hyperdrive resolves `~` against the
+   remote home directory, since SLURM's `--output` would take it literally.
 5. Create the combo, then check and onboard:
 
    ```bash

@@ -105,6 +105,20 @@ def _apply_host_key_policy(
         client.set_missing_host_key_policy(_RejectUnknownHost(alias))
 
 
+def is_home_relative(path: Optional[str]) -> bool:
+    """True for ``~`` and ``~/...``, the forms resolved against the remote home."""
+    return bool(path) and (path == "~" or path.startswith("~/"))
+
+
+def expand_remote_home(path: str, home: str) -> str:
+    """Replace a leading ``~`` (alone or as ``~/``) in *path* with *home*."""
+    if path == "~":
+        return home
+    if path.startswith("~/"):
+        return home.rstrip("/") + path[1:]
+    return path
+
+
 class ClusterConnectionProtocol(Protocol):
     """Protocol for cluster connections (SSH or local direct).
 
@@ -127,6 +141,10 @@ class ClusterConnectionProtocol(Protocol):
         timeout: int = 300,
     ) -> Tuple[int, str, str]:
         """Execute command; returns (exit_code, stdout, stderr)."""
+        ...
+
+    def home_directory(self) -> str:
+        """Home directory of the user the commands run as."""
         ...
 
     def file_exists(self, remote_path: str) -> bool:
@@ -446,6 +464,16 @@ class ClusterConnection:
         except Exception as e:
             logger.error(f"Error executing command: {e}")
             raise
+
+    def home_directory(self) -> str:
+        """The remote user's home directory, as the remote shell reports it."""
+        exit_code, stdout, stderr = self.execute_command('printf %s "$HOME"')
+        home = stdout.strip()
+        if exit_code != 0 or not home.startswith("/"):
+            raise RuntimeError(
+                f"could not determine the remote home directory: {(stderr or stdout).strip()}"
+            )
+        return home
     
     def file_exists(self, remote_path: str) -> bool:
         """Check if file or directory exists on cluster.
@@ -651,6 +679,10 @@ class LocalConnection:
         except subprocess.TimeoutExpired as e:
             logger.error(f"Command timed out after {timeout}s: {e}")
             raise
+
+    def home_directory(self) -> str:
+        """Home directory of the local user."""
+        return str(Path.home())
 
     def file_exists(self, remote_path: str) -> bool:
         """Check if file or directory exists (local path)."""

@@ -18,6 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   always refused. **Behaviour change:** a cluster never reached with plain
   `ssh` now fails with a message to run `ssh <alias>` once.
 
+### Fixed -- hyperdrive resolves `~` in an ssh-mode `base_dir`
+
+- A `base_dir` such as `~/your-project`, as in the shipped `configs/default.yaml`,
+  reached SLURM unexpanded, so `#SBATCH --output` pointed at a literal `~`
+  directory. Hyperdrive now resolves a leading `~` against the remote home
+  directory (one round trip per command) before rendering the batch script.
+  `--dry-run` stays offline and shows `base_dir` as configured.
+
 ### Added -- Yoda Wan2.2 v2 LoRA (history-CFG-aware diffusion-forcing fine-tune)
 
 - New captioned, pre-chunked dataset adapter
